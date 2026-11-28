@@ -523,3 +523,19 @@
 2026-11-28 16:02:04,350 INFO BTC/USD  p_up 0.400              HOLD (blocked: max positions)
 2026-11-28 16:02:04,755 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-11-25 20:00:00+00:00
 2026-11-28 16:02:04,961 INFO Market closed, skipping.
+2026-11-28 18:32:04,022 INFO Bot started: universe=crypto symbols=['BTC/USD', 'ETH/USD', 'SOL/USD', 'LTC/USD', 'LINK/USD', 'AVAX/USD', 'DOGE/USD', 'BCH/USD', 'UNI/USD', 'AAVE/USD', 'DOT/USD'] dry_run=False model trained until 2026-11-26 16:00:00+00:00
+2026-11-28 18:32:06,592 INFO AAVE/USD p_up 0.459 held  49 bars  SELL (max hold time)
+2026-11-28 18:32:06,594 INFO BCH/USD  p_up 0.414 held   7 bars  HOLD (in position)
+2026-11-28 18:32:06,633 INFO UNI/USD  p_up 0.422 held  49 bars  SELL (max hold time)
+2026-11-28 18:32:06,678 INFO AAVE/USD p_up 0.459              BUY (model confident)
+2026-11-28 18:32:06,716 INFO DOT/USD  p_up 0.448              BUY (model confident)
+2026-11-28 18:32:06,718 INFO AVAX/USD p_up 0.424              HOLD (blocked: max positions)
+2026-11-28 18:32:06,719 INFO LTC/USD  p_up 0.422              HOLD (blocked: max positions)
+2026-11-28 18:32:06,721 INFO UNI/USD  p_up 0.422              HOLD (blocked: max positions)
+2026-11-28 18:32:06,722 INFO ETH/USD  p_up 0.418              HOLD (blocked: max positions)
+2026-11-28 18:32:06,723 INFO DOGE/USD p_up 0.418              HOLD (blocked: max positions)
+2026-11-28 18:32:06,725 INFO SOL/USD  p_up 0.418              HOLD (blocked: max positions)
+2026-11-28 18:32:06,726 INFO BTC/USD  p_up 0.409              HOLD (blocked: max positions)
+2026-11-28 18:32:06,728 INFO LINK/USD p_up 0.401              HOLD (blocked: max positions)
+2026-11-28 18:32:07,264 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-11-25 20:00:00+00:00
+2026-11-28 18:32:07,402 INFO Market closed, skipping.
