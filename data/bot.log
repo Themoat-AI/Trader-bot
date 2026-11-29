@@ -824,3 +824,17 @@
 2026-11-29 18:02:03,967 INFO LTC/USD  p_up 0.369              HOLD (no signal)
 2026-11-29 18:02:04,423 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-11-27 18:00:00+00:00
 2026-11-29 18:02:04,475 INFO Market closed, skipping.
+2026-11-29 19:02:01,169 INFO Bot started: universe=crypto symbols=['BTC/USD', 'ETH/USD', 'SOL/USD', 'LTC/USD', 'LINK/USD', 'AVAX/USD', 'DOGE/USD', 'BCH/USD', 'UNI/USD', 'AAVE/USD', 'DOT/USD'] dry_run=False model trained until 2026-11-29 11:00:00+00:00
+2026-11-29 19:02:03,093 INFO AAVE/USD p_up 0.384 held  25 bars  HOLD (in position)
+2026-11-29 19:02:03,095 INFO DOT/USD  p_up 0.374 held  25 bars  HOLD (in position)
+2026-11-29 19:02:03,096 INFO LINK/USD p_up 0.373 held  10 bars  HOLD (in position)
+2026-11-29 19:02:03,097 INFO SOL/USD  p_up 0.394              HOLD (no signal)
+2026-11-29 19:02:03,098 INFO BTC/USD  p_up 0.391              HOLD (no signal)
+2026-11-29 19:02:03,099 INFO ETH/USD  p_up 0.384              HOLD (no signal)
+2026-11-29 19:02:03,100 INFO AVAX/USD p_up 0.383              HOLD (no signal)
+2026-11-29 19:02:03,100 INFO UNI/USD  p_up 0.380              HOLD (no signal)
+2026-11-29 19:02:03,101 INFO DOGE/USD p_up 0.365              HOLD (no signal)
+2026-11-29 19:02:03,102 INFO BCH/USD  p_up 0.361              HOLD (no signal)
+2026-11-29 19:02:03,103 INFO LTC/USD  p_up 0.360              HOLD (no signal)
+2026-11-29 19:02:03,544 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-11-27 18:00:00+00:00
+2026-11-29 19:02:03,589 INFO Market closed, skipping.
