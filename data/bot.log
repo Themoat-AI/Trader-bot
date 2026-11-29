@@ -623,3 +623,7 @@
 2026-11-29 00:02:04,711 INFO DOGE/USD p_up 0.295              HOLD (no signal)
 2026-11-29 00:02:05,246 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-11-25 20:00:00+00:00
 2026-11-29 00:02:05,378 INFO Market closed, skipping.
+2026-11-29 00:02:36,767 INFO Bot started: universe=crypto symbols=['BTC/USD', 'ETH/USD', 'SOL/USD', 'LTC/USD', 'LINK/USD', 'AVAX/USD', 'DOGE/USD', 'BCH/USD', 'UNI/USD', 'AAVE/USD', 'DOT/USD'] dry_run=False model trained until 2026-11-26 16:00:00+00:00
+2026-11-29 00:02:36,768 INFO Bar 2026-11-28 23:00:00+00:00 already handled, nothing to do.
+2026-11-29 00:02:37,322 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-11-25 20:00:00+00:00
+2026-11-29 00:02:37,867 INFO Market closed, skipping.
