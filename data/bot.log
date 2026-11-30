@@ -964,3 +964,7 @@
 2026-11-30 04:02:02,855 INFO LTC/USD  p_up 0.325              HOLD (no signal)
 2026-11-30 04:02:03,398 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-11-27 18:00:00+00:00
 2026-11-30 04:02:03,429 INFO Market closed, skipping.
+2026-11-30 04:06:42,819 INFO Bot started: universe=crypto symbols=['BTC/USD', 'ETH/USD', 'SOL/USD', 'LTC/USD', 'LINK/USD', 'AVAX/USD', 'DOGE/USD', 'BCH/USD', 'UNI/USD', 'AAVE/USD', 'DOT/USD'] dry_run=False model trained until 2026-11-29 11:00:00+00:00
+2026-11-30 04:06:42,819 INFO Bar 2026-11-30 03:00:00+00:00 already handled, nothing to do.
+2026-11-30 04:06:43,364 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-11-27 18:00:00+00:00
+2026-11-30 04:06:43,455 INFO Market closed, skipping.
