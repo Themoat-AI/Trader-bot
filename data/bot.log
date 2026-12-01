@@ -1344,3 +1344,28 @@
 2026-12-01 11:02:05,421 INFO UNI/USD  p_up 0.333              HOLD (no signal)
 2026-12-01 11:02:05,814 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-11-27 18:00:00+00:00
 2026-12-01 11:02:06,027 INFO Market closed, skipping.
+2026-12-01 15:07:05,039 INFO Bot started: universe=crypto symbols=['BTC/USD', 'ETH/USD', 'SOL/USD', 'LTC/USD', 'LINK/USD', 'AVAX/USD', 'DOGE/USD', 'BCH/USD', 'UNI/USD', 'AAVE/USD', 'DOT/USD'] dry_run=False model trained until 2026-11-29 11:00:00+00:00
+2026-12-01 15:07:09,542 INFO BTC/USD  p_up 0.369 held  21 bars  HOLD (in position)
+2026-12-01 15:07:09,608 INFO DOGE/USD p_up 0.329 held  21 bars  SELL (model turned negative)
+2026-12-01 15:07:09,610 INFO ETH/USD  p_up 0.375 held   5 bars  HOLD (in position)
+2026-12-01 15:07:09,612 INFO AAVE/USD p_up 0.363              HOLD (no signal)
+2026-12-01 15:07:09,613 INFO SOL/USD  p_up 0.355              HOLD (no signal)
+2026-12-01 15:07:09,614 INFO LTC/USD  p_up 0.344              HOLD (no signal)
+2026-12-01 15:07:09,615 INFO DOT/USD  p_up 0.339              HOLD (no signal)
+2026-12-01 15:07:09,615 INFO AVAX/USD p_up 0.337              HOLD (no signal)
+2026-12-01 15:07:09,616 INFO LINK/USD p_up 0.334              HOLD (no signal)
+2026-12-01 15:07:09,617 INFO DOGE/USD p_up 0.329              HOLD (no signal)
+2026-12-01 15:07:09,618 INFO UNI/USD  p_up 0.325              HOLD (no signal)
+2026-12-01 15:07:09,619 INFO BCH/USD  p_up 0.321              HOLD (no signal)
+2026-12-01 15:07:10,159 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-11-27 18:00:00+00:00
+2026-12-01 15:07:13,905 INFO AAPL     p_up 0.534 held  12 bars  HOLD (in position)
+2026-12-01 15:07:13,913 INFO DIA      p_up 0.572 held  12 bars  HOLD (in position)
+2026-12-01 15:07:13,914 INFO SPY      p_up 0.568 held  12 bars  HOLD (in position)
+2026-12-01 15:07:13,916 INFO IWM      p_up 0.578              HOLD (blocked: max positions)
+2026-12-01 15:07:13,917 INFO MSFT     p_up 0.562              HOLD (blocked: max positions)
+2026-12-01 15:07:13,917 INFO AMZN     p_up 0.549              HOLD (blocked: max positions)
+2026-12-01 15:07:13,918 INFO QQQ      p_up 0.535              HOLD (blocked: max positions)
+2026-12-01 15:07:13,919 INFO GOOGL    p_up 0.520              HOLD (blocked: max positions)
+2026-12-01 15:07:13,920 INFO META     p_up 0.517              HOLD (blocked: max positions)
+2026-12-01 15:07:13,921 INFO TSLA     p_up 0.487              HOLD (blocked: max positions)
+2026-12-01 15:07:13,922 INFO NVDA     p_up 0.447              HOLD (blocked: max positions)
