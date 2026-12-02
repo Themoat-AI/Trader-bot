@@ -1603,3 +1603,17 @@
 2026-12-02 12:49:42,718 INFO UNI/USD  p_up 0.382              HOLD (no signal)
 2026-12-02 12:49:43,264 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-11-27 18:00:00+00:00
 2026-12-02 12:49:43,418 INFO Market closed, skipping.
+2026-12-02 13:02:01,562 INFO Bot started: universe=crypto symbols=['BTC/USD', 'ETH/USD', 'SOL/USD', 'LTC/USD', 'LINK/USD', 'AVAX/USD', 'DOGE/USD', 'BCH/USD', 'UNI/USD', 'AAVE/USD', 'DOT/USD'] dry_run=False model trained until 2026-11-29 11:00:00+00:00
+2026-12-02 13:02:05,225 INFO BTC/USD  p_up 0.416 held  43 bars  HOLD (in position)
+2026-12-02 13:02:05,228 INFO DOT/USD  p_up 0.406 held   7 bars  HOLD (in position)
+2026-12-02 13:02:05,230 INFO LTC/USD  p_up 0.415 held   8 bars  HOLD (in position)
+2026-12-02 13:02:05,232 INFO AVAX/USD p_up 0.418              HOLD (blocked: max positions)
+2026-12-02 13:02:05,233 INFO UNI/USD  p_up 0.418              HOLD (blocked: max positions)
+2026-12-02 13:02:05,235 INFO SOL/USD  p_up 0.414              HOLD (blocked: max positions)
+2026-12-02 13:02:05,236 INFO LINK/USD p_up 0.413              HOLD (blocked: max positions)
+2026-12-02 13:02:05,237 INFO BCH/USD  p_up 0.410              HOLD (blocked: max positions)
+2026-12-02 13:02:05,239 INFO ETH/USD  p_up 0.410              HOLD (blocked: max positions)
+2026-12-02 13:02:05,240 INFO AAVE/USD p_up 0.408              HOLD (blocked: max positions)
+2026-12-02 13:02:05,242 INFO DOGE/USD p_up 0.407              HOLD (blocked: max positions)
+2026-12-02 13:02:05,783 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-11-27 18:00:00+00:00
+2026-12-02 13:02:05,933 INFO Market closed, skipping.
