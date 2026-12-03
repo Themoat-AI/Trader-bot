@@ -1894,3 +1894,27 @@ alpaca.common.exceptions.APIError: {"code":40310000,"existing_order_id":"2963cbc
 2026-12-03 14:02:05,187 INFO UNI/USD  p_up 0.434              HOLD (blocked: daily loss limit)
 2026-12-03 14:02:05,643 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-11-27 18:00:00+00:00
 2026-12-03 14:02:05,672 INFO Market closed, skipping.
+2026-12-03 15:02:00,860 INFO Bot started: universe=crypto symbols=['BTC/USD', 'ETH/USD', 'SOL/USD', 'LTC/USD', 'LINK/USD', 'AVAX/USD', 'DOGE/USD', 'BCH/USD', 'UNI/USD', 'AAVE/USD', 'DOT/USD'] dry_run=False model trained until 2026-11-29 11:00:00+00:00
+2026-12-03 15:02:09,732 INFO AAVE/USD p_up 0.519 held   4 bars  HOLD (in position)
+2026-12-03 15:02:09,734 INFO AVAX/USD p_up 0.479 held   4 bars  HOLD (in position)
+2026-12-03 15:02:09,735 INFO SOL/USD  p_up 0.504 held   4 bars  HOLD (in position)
+2026-12-03 15:02:09,736 INFO BTC/USD  p_up 0.581              HOLD (blocked: max positions)
+2026-12-03 15:02:09,737 INFO LTC/USD  p_up 0.573              HOLD (blocked: max positions)
+2026-12-03 15:02:09,738 INFO LINK/USD p_up 0.563              HOLD (blocked: max positions)
+2026-12-03 15:02:09,739 INFO UNI/USD  p_up 0.513              HOLD (blocked: max positions)
+2026-12-03 15:02:09,740 INFO BCH/USD  p_up 0.498              HOLD (blocked: max positions)
+2026-12-03 15:02:09,741 INFO ETH/USD  p_up 0.463              HOLD (blocked: max positions)
+2026-12-03 15:02:09,742 INFO DOT/USD  p_up 0.446              HOLD (blocked: max positions)
+2026-12-03 15:02:09,743 INFO DOGE/USD p_up 0.433              HOLD (blocked: max positions)
+2026-12-03 15:02:10,192 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-11-27 18:00:00+00:00
+2026-12-03 15:02:17,696 INFO AAPL     p_up 0.571 held  26 bars  HOLD (in position)
+2026-12-03 15:02:17,698 INFO DIA      p_up 0.481 held  26 bars  HOLD (in position)
+2026-12-03 15:02:17,700 INFO SPY      p_up 0.496 held  26 bars  HOLD (in position)
+2026-12-03 15:02:17,701 INFO IWM      p_up 0.592              HOLD (blocked: max positions)
+2026-12-03 15:02:17,702 INFO MSFT     p_up 0.591              HOLD (blocked: max positions)
+2026-12-03 15:02:17,703 INFO AMZN     p_up 0.551              HOLD (blocked: max positions)
+2026-12-03 15:02:17,704 INFO QQQ      p_up 0.527              HOLD (blocked: max positions)
+2026-12-03 15:02:17,705 INFO NVDA     p_up 0.502              HOLD (blocked: max positions)
+2026-12-03 15:02:17,706 INFO GOOGL    p_up 0.501              HOLD (blocked: max positions)
+2026-12-03 15:02:17,707 INFO TSLA     p_up 0.498              HOLD (blocked: max positions)
+2026-12-03 15:02:17,708 INFO META     p_up 0.348              HOLD (no signal)
