@@ -16,13 +16,16 @@ import logging
 import time
 from datetime import datetime, timedelta, timezone
 
+import numpy as np
 import pandas as pd
 
 from trader import config, nn
 from trader.data import drop_unfinished, fetch_bars
-from trader.features import FEATURE_COLUMNS, make_features, regularize
+from trader.features import FEATURE_COLUMNS, make_features, make_sequences, regularize
 from trader.journal import Journal
+from trader.scorecard import evaluation_horizon, scorecard
 from trader.risk import RiskLimits, RiskState, limits_for, position_size
+from trader.train import score_rows
 from trader.strategy import Params, decide, market_uptrend, params_for
 
 log = logging.getLogger("trader")
@@ -36,9 +39,10 @@ def latest_features(u, fetch=fetch_bars, now=None):
     bars = drop_unfinished(fetch(u, now - timedelta(days=days)), now)
     if u["asset_class"] == "crypto":
         bars = regularize(bars)
-    df = make_features(bars, u["market_symbol"])
-    latest = df.dropna(subset=FEATURE_COLUMNS).groupby("symbol").tail(1)
-    return latest.set_index("symbol"), bars
+    df = make_features(bars, u["market_symbol"]).dropna(subset=FEATURE_COLUMNS).reset_index(drop=True)
+    latest = df.groupby("symbol").tail(1)
+    seq = make_sequences(df)[latest.index]          # recent-bar windows for pattern networks
+    return latest.set_index("symbol"), bars, seq
 
 
 def bars_since(bars, symbol, entry_time):
@@ -58,7 +62,7 @@ def limit_price(broker, symbol, side, fallback):
 
 
 def run_cycle(u, model, scaler, broker, journal, risk, params=Params(), limits=RiskLimits(),
-              fetch=fetch_bars, now=None):
+              fetch=fetch_bars, now=None, kind="classifier", arch="mlp", eval_horizon=config.HORIZON_BARS):
     """One full decision cycle. Returns a list of (symbol, action, reason)."""
     if not broker.market_open():
         log.info("Market closed, skipping.")
@@ -82,12 +86,18 @@ def run_cycle(u, model, scaler, broker, journal, risk, params=Params(), limits=R
         risk.day, risk.day_start_equity = today, acct["last_equity"] or acct["equity"]
     risk.update(acct["equity"], today)
 
-    latest, bars = latest_features(u, fetch, now)
+    latest, bars, seq = latest_features(u, fetch, now)
     missing = [s for s in u["symbols"] if s not in latest.index]
     if missing:
         log.warning("No fresh features for %s", missing)
-    probs = pd.Series(model.predict_proba(scaler.transform(latest[FEATURE_COLUMNS].to_numpy())),
+    probs = pd.Series(score_rows(model, scaler, latest, kind, u, seq if arch == "pattern" else None),
                       index=latest.index)
+    # Grade past live predictions against what really happened; bet less if skill is poor.
+    sc = scorecard(journal.path, u["name"], bars, eval_horizon, config.round_trip_cost(u))
+    journal.record_scorecard(sc)
+    log.info("Live scorecard: %d graded, IC %s, buy hit rate %s -> position size x%.2f",
+             sc["graded"], "n/a" if np.isnan(sc["ic"]) else f"{sc['ic']:+.3f} (t {sc['ic_t']:+.1f})",
+             "n/a" if np.isnan(sc["buy_hit_rate"]) else f"{sc['buy_hit_rate']:.0%}", sc["trust"])
     actions = []
     uptrend = market_uptrend(float(latest["mkt_sma_ratio_168"].iloc[0]))
 
@@ -125,7 +135,7 @@ def run_cycle(u, model, scaler, broker, journal, risk, params=Params(), limits=R
         action, reason = decide(p, False, params=params, uptrend=uptrend)
         if action == "BUY":
             allowed, why = risk.can_open(acct["equity"], open_count)
-            dollars = position_size(acct["equity"], cash, float(latest.at[symbol, "vol_24"]), limits)
+            dollars = position_size(acct["equity"], cash, float(latest.at[symbol, "vol_24"]), limits) * sc["trust"]
             if not allowed:
                 action, reason = "HOLD", f"blocked: {why}"
             elif dollars < 10:
@@ -207,7 +217,9 @@ def main():
     errors = 0
     while True:
         try:
-            run_cycle(u, model, scaler, broker, journal, risk, params, limits)
+            run_cycle(u, model, scaler, broker, journal, risk, params, limits,
+                      kind=meta.get("kind", "classifier"), arch=meta.get("arch", "mlp"),
+                      eval_horizon=evaluation_horizon(meta))
             errors = 0
         except Exception:
             errors += 1

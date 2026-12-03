@@ -23,6 +23,10 @@ def params_for(meta=None, u=None, **overrides):
     the market's overrides from config, then (in quantile mode) the thresholds
     the model calibrated when it was trained."""
     p = Params(**{**(u or {}).get("strategy", {}), **overrides})
+    if meta and meta.get("kind") == "think_ahead":
+        # Think-ahead models score in "expected return minus fees", not probability.
+        p = replace(p, enter_threshold=config.EV_ENTER, exit_threshold=config.EV_EXIT)
+        return replace(p, **overrides)
     if config.THRESHOLD_MODE == "quantile" and meta and "enter_threshold" in meta:
         p = replace(p, enter_threshold=meta["enter_threshold"], exit_threshold=meta["exit_threshold"])
     return p

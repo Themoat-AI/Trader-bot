@@ -251,7 +251,8 @@ def print_metrics(m):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--universe", default=config.UNIVERSE)
-    parser.add_argument("--model", default="ensemble", choices=["ensemble", "mlp", "logistic"])
+    parser.add_argument("--model", default=None, help="which walk-forward predictions to replay "
+                        "(a recipe name from trader/train.py; default: the market's model)")
     parser.add_argument("--enter", type=float, default=None,
                         help="fixed buy threshold (default: the model's calibrated one)")
     parser.add_argument("--exit", type=float, default=None)
@@ -259,6 +260,7 @@ def main():
     args = parser.parse_args()
 
     u = config.universe(args.universe)
+    args.model = args.model or u.get("model", config.MODEL_RECIPE)
     path = config.REPORT_DIR / f"{u['name']}_oos_{args.model}.csv"
     if not path.exists():
         raise SystemExit(f"{path} not found. Run: python -m trader.train --universe {u['name']}")
@@ -267,7 +269,7 @@ def main():
 
     fixed = args.enter is not None or config.THRESHOLD_MODE == "fixed"
     overrides = {k: v for k, v in (("enter_threshold", args.enter), ("exit_threshold", args.exit)) if v is not None}
-    params = params_for(None, u, **overrides)
+    params = params_for({"kind": "think_ahead"} if args.model.startswith("think_ahead") else None, u, **overrides)
     res = simulate(preds, u, params, limits_for(u), use_calibrated_thresholds=not fixed)
     start, end = res.equity.index[0].date(), res.equity.index[-1].date()
     rule = (f"enter > {params.enter_threshold}, exit < {params.exit_threshold}" if fixed

@@ -91,3 +91,64 @@ def test_ensemble_averages_and_roundtrips(tmp_path):
     nn.save(tmp_path / "e.npz", ens, scaler, {"x": 1})
     loaded, _, _ = nn.load(tmp_path / "e.npz")
     np.testing.assert_allclose(loaded.predict_proba(X), ens.predict_proba(X))
+
+
+def test_gradient_check_regression_multi_output():
+    rng = np.random.default_rng(3)
+    X, Y = rng.normal(size=(40, 5)), rng.normal(size=(40, 3))
+    model = nn.MLP(5, [6, 4], seed=4, n_out=3, loss="mse")
+    for layer in model.layers:
+        if isinstance(layer, nn.Dense):
+            layer.b[:] = rng.normal(0, 0.1, layer.b.shape)
+    assert nn.gradient_check(model, X, Y, l2=1e-3, samples_per_param=20) < 1e-6
+
+
+def test_regression_learns_a_linear_signal(tmp_path):
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(2000, 3))
+    Y = np.column_stack([X[:, 0], 2 * X[:, 1] - X[:, 2]]) + rng.normal(0, 0.1, (2000, 2))
+    model = nn.MLP(3, [16], seed=0, n_out=2, loss="mse")
+    nn.train(model, X[:1500], Y[:1500], X[1500:], Y[1500:], epochs=60, lr=0.01, l2=0, patience=60)
+    assert np.mean((model.predict(X[1500:]) - Y[1500:]) ** 2) < 0.05
+    scaler = nn.Standardizer().fit(X)
+    nn.save(tmp_path / "r.npz", nn.Ensemble([model, model]), scaler, {})
+    loaded, _, _ = nn.load(tmp_path / "r.npz")
+    np.testing.assert_allclose(loaded.predict(X[:5]), model.predict(X[:5]))
+
+
+def _nudge_biases(model, rng):
+    for layer in list(model.layers) + list(getattr(model, "conv", [])):
+        if isinstance(layer, (nn.Dense, nn.Conv1D)):
+            layer.b[:] = rng.normal(0, 0.1, layer.b.shape)
+
+
+def test_gradient_check_pattern_net():
+    """Backprop through two convolution layers, pooling and the MLP head is exact."""
+    rng = np.random.default_rng(5)
+    seq, feats = rng.normal(size=(12, 16, 3)), rng.normal(size=(12, 4))
+    y = (rng.random(12) > 0.5).astype(float)
+    model = nn.PatternNet(4, 3, [6], seed=1, filters=4, kernel=3)
+    _nudge_biases(model, rng)
+    assert nn.gradient_check(model, (seq, feats), y, l2=1e-3, samples_per_param=15) < 1e-6
+
+
+def test_pattern_net_finds_a_shape_in_the_sequence():
+    """Label = 'did the window end with 3 rising bars'. Only the sequence knows."""
+    rng = np.random.default_rng(0)
+    seq = rng.normal(size=(3000, 20, 1))
+    y = (seq[:, -3:, 0] > 0).all(axis=1).astype(float)
+    feats = rng.normal(size=(3000, 2))
+    model = nn.PatternNet(2, 1, [8], seed=0, filters=8, kernel=3)
+    nn.train(model, (seq[:2500], feats[:2500]), y[:2500], (seq[2500:], feats[2500:]), y[2500:],
+             epochs=40, lr=0.01, l2=0, patience=40)
+    from trader.train import auc
+    assert auc(y[2500:], model.predict_proba((seq[2500:], feats[2500:]))) > 0.9
+
+
+def test_pattern_net_save_load(tmp_path):
+    rng = np.random.default_rng(1)
+    seq, feats = rng.normal(size=(5, 16, 3)), rng.normal(size=(5, 4))
+    model = nn.PatternNet(4, 3, [6], seed=1, filters=4, kernel=3, n_out=3, loss="mse")
+    nn.save(tmp_path / "p.npz", nn.Ensemble([model]), nn.Standardizer().fit(feats), {})
+    loaded, _, _ = nn.load(tmp_path / "p.npz")
+    np.testing.assert_allclose(loaded.predict((seq, feats)), model.predict((seq, feats)))

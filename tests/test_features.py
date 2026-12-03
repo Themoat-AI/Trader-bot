@@ -73,3 +73,25 @@ def test_recency_weights_halve_each_half_life():
     t = pd.Series(pd.to_datetime(["2025-01-01", "2025-07-01", "2025-12-28"], utc=True))
     w = recency_weights(t, half_life_days=361)
     assert np.isclose(w[0], 0.5) and np.isclose(w[2], 1.0)
+
+
+def test_sequences_end_at_the_current_row_and_stay_within_symbol(bars):
+    from trader.features import SEQ_CHANNELS, make_sequences
+    df = make_features(bars, "BTC/USD").dropna(subset=FEATURE_COLUMNS).reset_index(drop=True)
+    seq = make_sequences(df, length=10)
+    assert seq.shape == (len(df), 10, len(SEQ_CHANNELS))
+    i = 50
+    np.testing.assert_allclose(seq[i, -1], df.loc[i, SEQ_CHANNELS].to_numpy(dtype=float), rtol=1e-5)
+    np.testing.assert_allclose(seq[i, -2], df.loc[i - 1, SEQ_CHANNELS].to_numpy(dtype=float), rtol=1e-5)
+    first_eth = df.index[df["symbol"] == "ETH/USD"][0]
+    assert (seq[first_eth, :-1] == 0).all()        # no BTC history leaks into ETH's window
+
+
+def test_sequences_have_no_lookahead(bars):
+    from trader.features import make_sequences
+    cutoff = bars["timestamp"].sort_values().unique()[300]
+    full = make_features(bars, "BTC/USD")
+    part = make_features(bars[bars["timestamp"] <= cutoff], "BTC/USD")
+    sf, sp = make_sequences(full, 12), make_sequences(part, 12)
+    keep = (full["timestamp"] <= cutoff).to_numpy()
+    np.testing.assert_allclose(sf[keep], sp)

@@ -65,12 +65,22 @@ HISTORY_DAYS = 730      # how much history to download for training
 # What the model predicts
 # ---------------------------------------------------------------------------
 HORIZON_BARS = 24       # predict the return over the next 24 bars (24h for crypto)
+
+# "Think ahead" models predict HOW MUCH price will move over several horizons at
+# once (1, 3 and 7 days for crypto) and trade only when the expected gain at
+# DECISION_HORIZON beats the round-trip trading cost.
+THINK_HORIZONS = [24, 72, 168]
+DECISION_HORIZON = 72
+EV_ENTER = 0.0          # buy when expected return minus fees is above this (0 = must beat fees)
+EV_EXIT = -0.005        # sell when expected return drops below -0.5% (after the minimum hold)
 # The target is 1 only if the move beats the round-trip trading cost.
 # Predicting "up by more than fees" is what actually matters for profit.
 
 # ---------------------------------------------------------------------------
 # Neural network
 # ---------------------------------------------------------------------------
+MODEL_RECIPE = "ensemble"   # default model per market (override with "model" in UNIVERSES):
+                            # "ensemble" (beats fees?), "think_ahead" (how much, 1/3/7 days), ...
 HIDDEN_LAYERS = [16, 8]
 ENSEMBLE_SIZE = 5       # train this many networks and average them (steadier predictions)
 DROPOUT = 0.1           # randomly switch off 10% of neurons while training (less memorizing)
@@ -131,5 +141,5 @@ def universe(name=None):
 def round_trip_cost(u):
     """Cost of buying and later selling, as a fraction of the position."""
     if u.get("order_type") == "limit":
-        return 2 * u["maker_fee"]
-    return 2 * (u["fee"] + u["slippage"])
+        return 2 * u.get("maker_fee", 0.0)
+    return 2 * (u.get("fee", 0.0) + u.get("slippage", 0.0))

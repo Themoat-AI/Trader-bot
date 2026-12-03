@@ -17,6 +17,9 @@ CREATE TABLE IF NOT EXISTS equity (
     time TEXT, universe TEXT, equity REAL, cash REAL, open_positions INTEGER);
 CREATE TABLE IF NOT EXISTS entries (
     universe TEXT, symbol TEXT, entry_time TEXT, PRIMARY KEY (universe, symbol));
+CREATE TABLE IF NOT EXISTS scorecard (
+    time TEXT, universe TEXT, graded INTEGER, ic REAL, ic_t REAL, buys INTEGER, buy_hit_rate REAL,
+    trust REAL);
 """
 
 
@@ -27,6 +30,7 @@ def now_iso():
 class Journal:
     def __init__(self, path, universe):
         path.parent.mkdir(parents=True, exist_ok=True)
+        self.path = path
         self.db = sqlite3.connect(path)
         self.db.executescript(SCHEMA)
         self.universe = universe
@@ -71,6 +75,12 @@ class Journal:
         row = self.db.execute("SELECT 1 FROM decisions WHERE universe=? AND bar_time=? LIMIT 1",
                               (self.universe, str(bar_time))).fetchone()
         return row is not None
+
+    def record_scorecard(self, sc):
+        self.db.execute("INSERT INTO scorecard VALUES (?,?,?,?,?,?,?,?)",
+                        (now_iso(), self.universe, sc["graded"], sc["ic"], sc["ic_t"], sc["buys"],
+                         sc["buy_hit_rate"], sc["trust"]))
+        self.db.commit()
 
     def peak_equity(self):
         row = self.db.execute("SELECT MAX(equity) FROM equity WHERE universe=?", (self.universe,)).fetchone()

@@ -32,6 +32,10 @@ def summary(universe):
                   "WHERE universe=? ORDER BY time DESC LIMIT 50")
     orders = q("SELECT time, symbol, side, dollars, price, reason, dry_run FROM orders "
                "WHERE universe=? ORDER BY time DESC LIMIT 10")
+    try:
+        sc = q("SELECT * FROM scorecard WHERE universe=? ORDER BY time DESC LIMIT 1")
+    except Exception:
+        sc = pd.DataFrame()
 
     out = [f"## Trader bot: {universe}\n"]
     if not equity.empty:
@@ -42,6 +46,13 @@ def summary(universe):
                    f"**Cash:** ${equity['cash'].iloc[-1]:,.2f}  \n"
                    f"**Open positions:** {int(equity['open_positions'].iloc[-1])}  \n"
                    f"**Cycles run:** {len(equity)}\n")
+    if not sc.empty:
+        r = sc.iloc[0]
+        ic = ("not enough data yet" if pd.isna(r["ic"])
+              else f"{r['ic']:+.3f} (0 = no skill), confidence t={r['ic_t']:+.1f} (2+ = unlikely luck)")
+        hit = "n/a" if pd.isna(r["buy_hit_rate"]) else f"{r['buy_hit_rate']:.0%} of {int(r['buys'])} buys beat fees"
+        out.append(f"**Live scorecard** (its own past predictions vs what happened): "
+                   f"{int(r['graded'])} graded · skill {ic} · {hit} · position size x{r['trust']:.2f}\n")
     if not decisions.empty:
         latest = decisions[decisions["time"] == decisions["time"].iloc[0]].copy()
         mode = "DRY RUN (no orders)" if latest["dry_run"].iloc[0] else "LIVE paper trading"

@@ -18,6 +18,12 @@ FEATURE_COLUMNS = [
 ]
 
 
+# Raw recent-history channels for the pattern-reading network. Each is scaled by
+# the asset's own volatility so a "big" move means the same for BTC and DOGE.
+SEQ_LEN = 48
+SEQ_CHANNELS = ["seq_ret", "seq_range", "seq_volume", "seq_rel"]
+
+
 def regularize(bars, freq="1h"):
     """Fill missing hours so 'shift by 24 rows' really means 24 hours.
 
@@ -89,12 +95,18 @@ def make_features(bars, market_symbol):
     df["hour_sin"] = np.sin(2 * np.pi * hour / 24)
     df["hour_cos"] = np.cos(2 * np.pi * hour / 24)
 
-    market = df.loc[df["symbol"] == market_symbol, ["timestamp", "ret_24", "sma_ratio_168", "vol_24"]]
+    market = df.loc[df["symbol"] == market_symbol, ["timestamp", "ret_1", "ret_24", "sma_ratio_168", "vol_24"]]
     if market.empty:
         raise ValueError(f"Market symbol {market_symbol} missing from bars")
-    market = market.rename(columns={"ret_24": "mkt_ret_24", "sma_ratio_168": "mkt_sma_ratio_168",
-                                    "vol_24": "mkt_vol_24"})
+    market = market.rename(columns={"ret_1": "mkt_ret_1", "ret_24": "mkt_ret_24",
+                                    "sma_ratio_168": "mkt_sma_ratio_168", "vol_24": "mkt_vol_24"})
     df = df.merge(market, on="timestamp", how="left")
+
+    vol = df["vol_24"].replace(0, np.nan)
+    df["seq_ret"] = (df["ret_1"] / vol).clip(-5, 5)
+    df["seq_range"] = ((df["high"] - df["low"]) / df["close"] / vol).clip(0, 10) - 1
+    df["seq_volume"] = df["volume_z"].clip(-5, 5)
+    df["seq_rel"] = ((df["ret_1"] - df["mkt_ret_1"]) / vol).clip(-5, 5)
 
     df[FEATURE_COLUMNS] = df[FEATURE_COLUMNS].replace([np.inf, -np.inf], np.nan)
     return df.sort_values(["symbol", "timestamp"]).reset_index(drop=True)
@@ -109,3 +121,20 @@ def add_target(df, horizon, hurdle):
     df["future_ret"] = future_close / df["close"] - 1
     df["target"] = np.where(df["future_ret"].isna(), np.nan, (df["future_ret"] > hurdle).astype(float))
     return df
+
+
+def make_sequences(df, length=SEQ_LEN):
+    """For every row, the last `length` bars of SEQ_CHANNELS for that symbol,
+    ending at (and including) that row: shape (rows, length, channels).
+    df must be sorted by symbol then time (as make_features returns it).
+    Rows near the start of a symbol's history are zero-padded."""
+    out = np.zeros((len(df), length, len(SEQ_CHANNELS)), dtype=np.float32)
+    values = np.nan_to_num(df[SEQ_CHANNELS].to_numpy(dtype=np.float32))
+    symbols = df["symbol"].to_numpy()
+    starts = np.flatnonzero(np.r_[True, symbols[1:] != symbols[:-1]])
+    ends = np.r_[starts[1:], len(df)]
+    for a, b in zip(starts, ends):
+        block = np.vstack([np.zeros((length - 1, values.shape[1]), np.float32), values[a:b]])
+        windows = np.lib.stride_tricks.sliding_window_view(block, length, axis=0)   # (n, C, L)
+        out[a:b] = windows.transpose(0, 2, 1)
+    return out

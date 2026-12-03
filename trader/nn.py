@@ -91,13 +91,36 @@ def bce_with_logits(z, y, weights=None):
     return loss, grad
 
 
-class MLP:
-    """Multi-layer perceptron for binary classification.
-    hidden=[] gives logistic regression — your original one-neuron model."""
+def mse(out, y, weights=None):
+    """Mean squared error for predicting numbers (e.g. future returns at several
+    horizons at once). Returns (loss, dLoss/dout)."""
+    y = y.reshape(out.shape)
+    w = np.ones(len(out)) if weights is None else weights
+    w = (w / w.sum())[:, None]
+    k = out.shape[1]
+    loss = np.sum(w * (out - y) ** 2) / k
+    return loss, 2 * w * (out - y) / k
 
-    def __init__(self, n_in, hidden, seed=0, dropout=0.0):
+
+def take(X, idx):
+    """Rows `idx` of X, where X may be one array or a tuple of arrays (multi-input models)."""
+    return tuple(x[idx] for x in X) if isinstance(X, tuple) else X[idx]
+
+
+def n_rows(X):
+    return len(X[0]) if isinstance(X, tuple) else len(X)
+
+
+class MLP:
+    """Multi-layer perceptron.
+    loss="bce": one output, a probability (classification). hidden=[] gives
+                logistic regression — your original one-neuron model.
+    loss="mse": n_out numbers (regression), e.g. returns over 1, 3 and 7 days."""
+
+    def __init__(self, n_in, hidden, seed=0, dropout=0.0, n_out=1, loss="bce"):
         rng = np.random.default_rng(seed)
-        self.sizes = [n_in, *hidden, 1]
+        self.loss = loss
+        self.sizes = [n_in, *hidden, n_out]
         self.layers = []
         for i, (a, b) in enumerate(zip(self.sizes[:-1], self.sizes[1:])):
             self.layers.append(Dense(a, b, rng))
@@ -111,17 +134,28 @@ class MLP:
             if isinstance(layer, Dropout):
                 layer.training = on
 
-    def logits(self, X):
+    def forward(self, X):
         out = X
         for layer in self.layers:
             out = layer.forward(out)
-        return out[:, 0]
+        return out
+
+    def logits(self, X):
+        return self.forward(X)[:, 0]
 
     def predict_proba(self, X):
         return sigmoid(self.logits(X))
 
-    def backward(self, grad_logits):
-        grad = grad_logits[:, None]
+    def predict(self, X):
+        """Probabilities for "bce" models, predicted numbers (n, n_out) for "mse"."""
+        return self.predict_proba(X) if self.loss == "bce" else self.forward(X)
+
+    def loss_value(self, X, y, weights=None):
+        out = self.forward(X)
+        return (bce_with_logits(out[:, 0], y, weights) if self.loss == "bce" else mse(out, y, weights))[0]
+
+    def backward(self, grad_out):
+        grad = grad_out if grad_out.ndim == 2 else grad_out[:, None]
         for layer in reversed(self.layers):
             grad = layer.backward(grad)
 
@@ -132,9 +166,12 @@ class MLP:
         return [g for layer in self.layers for g in layer.grads()]
 
     def loss_and_grads(self, X, y, l2=0.0, weights=None):
-        z = self.logits(X)
-        loss, dz = bce_with_logits(z, y, weights)
-        self.backward(dz)
+        out = self.forward(X)
+        if self.loss == "bce":
+            loss, grad = bce_with_logits(out[:, 0], y, weights)
+        else:
+            loss, grad = mse(out, y, weights)
+        self.backward(grad)
         weights = [layer.W for layer in self.layers if isinstance(layer, Dense)]
         loss += 0.5 * l2 * sum((W ** 2).sum() for W in weights)
         for layer in self.layers:
@@ -180,16 +217,16 @@ def train(model, X, y, X_val, y_val, epochs=30, batch_size=256, lr=1e-3, l2=1e-4
     best_loss, best_weights, bad_epochs = np.inf, model.get_weights(), 0
     history = []
     for epoch in range(epochs):
-        order = rng.permutation(len(X))   # shuffling WITHIN the training set is fine
+        order = rng.permutation(n_rows(X))   # shuffling WITHIN the training set is fine
         model.train_mode(True)
-        for start in range(0, len(X), batch_size):
+        for start in range(0, n_rows(X), batch_size):
             idx = order[start:start + batch_size]
             w = None if sample_weight is None else sample_weight[idx]
-            model.loss_and_grads(X[idx], y[idx], l2, w)
+            model.loss_and_grads(take(X, idx), y[idx], l2, w)
             opt.step(model.grads())
         model.train_mode(False)
-        train_loss = bce_with_logits(model.logits(X), y, sample_weight)[0]
-        val_loss = bce_with_logits(model.logits(X_val), y_val)[0]
+        train_loss = model.loss_value(X, y, sample_weight)
+        val_loss = model.loss_value(X_val, y_val)
         history.append((train_loss, val_loss))
         if verbose:
             print(f"  epoch {epoch:2d}  train {train_loss:.5f}  val {val_loss:.5f}")
@@ -249,24 +286,40 @@ class Ensemble:
     def sizes(self):
         return self.members[0].sizes
 
+    @property
+    def loss(self):
+        return self.members[0].loss
+
     def predict_proba(self, X):
         return np.mean([m.predict_proba(X) for m in self.members], axis=0)
+
+    def predict(self, X):
+        return np.mean([m.predict(X) for m in self.members], axis=0)
 
 
 def save(path, model, scaler, meta):
     members = model.members if isinstance(model, Ensemble) else [model]
     arrays = {f"m{k}_p{i}": p for k, m in enumerate(members) for i, p in enumerate(m.params())}
-    np.savez(path, mean=scaler.mean, std=scaler.std, sizes=np.array(members[0].sizes),
-             n_members=len(members), meta=json.dumps(meta), **arrays)
+    m0 = members[0]
+    arch = ({"type": "pattern", "seq_channels": m0.seq_channels, "filters": m0.filters, "kernel": m0.kernel}
+            if isinstance(m0, PatternNet) else {"type": "mlp"})
+    np.savez(path, mean=scaler.mean, std=scaler.std, sizes=np.array(m0.sizes),
+             n_members=len(members), loss=m0.loss, arch=json.dumps(arch), meta=json.dumps(meta), **arrays)
 
 
 def load(path):
     data = np.load(path, allow_pickle=False)
     sizes = data["sizes"].tolist()
+    loss = str(data["loss"]) if "loss" in data else "bce"
+    arch = json.loads(str(data["arch"])) if "arch" in data else {"type": "mlp"}
     members = []
     if "n_members" in data:
         for k in range(int(data["n_members"])):
-            m = MLP(sizes[0], sizes[1:-1])
+            if arch["type"] == "pattern":
+                m = PatternNet(sizes[0], arch["seq_channels"], sizes[1:-1], n_out=sizes[-1], loss=loss,
+                               filters=arch["filters"], kernel=arch["kernel"])
+            else:
+                m = MLP(sizes[0], sizes[1:-1], n_out=sizes[-1], loss=loss)
             m.set_weights([data[f"m{k}_p{i}"] for i in range(len(m.params()))])
             members.append(m)
     else:  # older single-network files
@@ -277,3 +330,132 @@ def load(path):
     scaler.mean, scaler.std = data["mean"], data["std"]
     model = members[0] if len(members) == 1 else Ensemble(members)
     return model, scaler, json.loads(str(data["meta"]))
+
+
+# ---------------------------------------------------------------------------
+# Pattern-reading network: 1D convolutions over a window of recent bars
+# ---------------------------------------------------------------------------
+class Conv1D:
+    """Slides F small "pattern detectors" (each K bars long, looking at all C
+    channels) along a sequence. Input (N, L, C) -> output (N, L-K+1, F).
+    Each detector learns its own shape: e.g. "three rising bars on rising volume"."""
+
+    def __init__(self, k, c_in, filters, rng):
+        self.k = k
+        self.W = rng.normal(0, np.sqrt(2 / (k * c_in)), size=(k, c_in, filters))
+        self.b = np.zeros(filters)
+
+    def forward(self, x):
+        n, length, c = x.shape
+        self.x_shape = x.shape
+        # windows[i, t] = x[i, t:t+k]  -> one row per (sample, position)
+        windows = np.lib.stride_tricks.sliding_window_view(x, self.k, axis=1)   # (N, L', C, K)
+        self.cols = windows.transpose(0, 1, 3, 2).reshape(-1, self.k * c)       # (N*L', K*C)
+        out = self.cols @ self.W.reshape(-1, self.W.shape[2]) + self.b
+        return out.reshape(n, length - self.k + 1, -1)
+
+    def backward(self, grad_out):
+        n, length, c = self.x_shape
+        f = self.W.shape[2]
+        g = grad_out.reshape(-1, f)
+        self.dW = (self.cols.T @ g).reshape(self.W.shape)
+        self.db = g.sum(axis=0)
+        dcols = (g @ self.W.reshape(-1, f).T).reshape(n, length - self.k + 1, self.k, c)
+        dx = np.zeros(self.x_shape)
+        for j in range(self.k):                    # each window position overlaps K inputs
+            dx[:, j:j + length - self.k + 1, :] += dcols[:, :, j, :]
+        return dx
+
+    def params(self):
+        return [self.W, self.b]
+
+    def grads(self):
+        return [self.dW, self.db]
+
+
+class GlobalAvgPool:
+    """(N, L, F) -> (N, F): how strongly each pattern showed up over the window."""
+
+    def forward(self, x):
+        self.length = x.shape[1]
+        return x.mean(axis=1)
+
+    def backward(self, grad_out):
+        return np.repeat(grad_out[:, None, :] / self.length, self.length, axis=1)
+
+    def params(self):
+        return []
+
+    def grads(self):
+        return []
+
+
+class LastStep:
+    """(N, L, F) -> (N, F): the pattern detectors' reading at the most recent bar."""
+
+    def forward(self, x):
+        self.shape = x.shape
+        return x[:, -1, :]
+
+    def backward(self, grad_out):
+        g = np.zeros(self.shape)
+        g[:, -1, :] = grad_out
+        return g
+
+    def params(self):
+        return []
+
+    def grads(self):
+        return []
+
+
+class PatternNet(MLP):
+    """Reads two inputs: (sequence window, feature vector).
+
+        sequence -> Conv -> ReLU -> Conv -> ReLU -> [average over window, last bar]
+                                                          \\
+        features ------------------------------------------ concat -> MLP head -> output
+    """
+
+    def __init__(self, n_feat, seq_channels, hidden, seed=0, dropout=0.0, n_out=1, loss="bce",
+                 filters=8, kernel=5):
+        rng = np.random.default_rng(seed + 10_000)
+        self.conv = [Conv1D(kernel, seq_channels, filters, rng), ReLU(),
+                     Conv1D(kernel, filters, filters, rng), ReLU()]
+        self.avg, self.last = GlobalAvgPool(), LastStep()
+        self.n_feat, self.seq_channels, self.filters, self.kernel = n_feat, seq_channels, filters, kernel
+        super().__init__(n_feat + 2 * filters, hidden, seed=seed, dropout=dropout, n_out=n_out, loss=loss)
+        self.sizes = [n_feat, *hidden, n_out]
+
+    def forward(self, X):
+        seq, feats = X
+        h = seq
+        for layer in self.conv:
+            h = layer.forward(h)
+        self._conv_out = h
+        pooled = np.concatenate([self.avg.forward(h), self.last.forward(h)], axis=1)
+        return super().forward(np.concatenate([feats, pooled], axis=1))
+
+    def backward(self, grad_out):
+        grad = grad_out if grad_out.ndim == 2 else grad_out[:, None]
+        for layer in reversed(self.layers):
+            grad = layer.backward(grad)
+        g_pooled = grad[:, self.n_feat:]
+        f = self.filters
+        g = self.avg.backward(g_pooled[:, :f]) + self.last.backward(g_pooled[:, f:])
+        for layer in reversed(self.conv):
+            g = layer.backward(g)
+
+    def loss_and_grads(self, X, y, l2=0.0, weights=None):
+        loss = super().loss_and_grads(X, y, l2, weights)
+        for layer in self.conv:
+            if isinstance(layer, Conv1D):
+                loss += 0.5 * l2 * (layer.W ** 2).sum()
+                layer.dW += l2 * layer.W
+        return loss
+
+    def params(self):
+        return [p for layer in self.conv for p in layer.params()] + super().params()
+
+    def grads(self):
+        return [g for layer in self.conv for g in layer.grads()] + super().grads()
