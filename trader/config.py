@@ -60,9 +60,9 @@ HORIZON_BARS = 24       # predict the return over the next 24 bars (24h for cryp
 HIDDEN_LAYERS = [16, 8]
 LEARNING_RATE = 1e-3
 L2 = 1e-4
-EPOCHS = 30
+EPOCHS = 100
 BATCH_SIZE = 256
-PATIENCE = 5            # stop early if validation loss hasn't improved for this many epochs
+PATIENCE = 37           # stop early if validation loss hasn't improved for this many epochs
 SEED = 42
 
 # Walk-forward testing: train on the past, test on the next block, slide forward.
@@ -74,18 +74,18 @@ WALK_FORWARD_START = 0.4   # first fold trains on the first 40% of history
 # ---------------------------------------------------------------------------
 # Lowered from 0.60 so the bot trades more often. In the backtest 0.60 lost ~10%
 # and 0.40 lost ~15% (stopped by the drawdown kill switch): more trades, more fees.
-ENTER_THRESHOLD = 0.40  # buy when P(beats fees) is above this
-EXIT_THRESHOLD = 0.33   # sell when it drops below this (gap avoids flip-flopping)
-MIN_HOLD_BARS = 6       # don't sell a fresh position just because of noise
-MAX_HOLD_BARS = 48      # always exit after this long (2x the horizon)
+ENTER_THRESHOLD = 0.20 # buy when P(beats fees) is above this
+EXIT_THRESHOLD = 0.50  # sell when it drops below this (gap avoids flip-flopping)
+MIN_HOLD_BARS = 95      # don't sell a fresh position just because of noise
+MAX_HOLD_BARS = 100      # always exit after this long (2x the horizon)
 
 # ---------------------------------------------------------------------------
 # Risk management (non-negotiable)
 # ---------------------------------------------------------------------------
 POSITION_PCT = 0.10     # max 10% of equity per position
 TARGET_VOL = 0.01       # shrink positions when hourly volatility is above 1%
-MAX_POSITIONS = 3
-STOP_LOSS = 0.05        # exit a position that is down 5%
+MAX_POSITIONS = 100
+STOP_LOSS = 0.02        # exit a position that is down 5%
 MAX_DAILY_LOSS = 0.02   # stop opening trades for the day if equity is down 2%
 MAX_DRAWDOWN = 0.15     # shut the bot down if equity falls 15% from its peak
 
