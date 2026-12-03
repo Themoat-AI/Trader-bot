@@ -27,9 +27,13 @@ def params_for(meta=None, u=None, **overrides):
         # Think-ahead models score in "expected return minus fees", not probability.
         p = replace(p, enter_threshold=config.EV_ENTER, exit_threshold=config.EV_EXIT)
         return replace(p, **overrides)
-    if config.THRESHOLD_MODE == "quantile" and meta and "enter_threshold" in meta:
+    if threshold_mode(u) == "quantile" and meta and "enter_threshold" in meta:
         p = replace(p, enter_threshold=meta["enter_threshold"], exit_threshold=meta["exit_threshold"])
     return p
+
+
+def threshold_mode(u=None):
+    return (u or {}).get("threshold_mode", config.THRESHOLD_MODE)
 
 
 def market_uptrend(mkt_sma_ratio_168):

@@ -15,7 +15,7 @@ import pandas as pd
 
 from trader import config
 from trader.risk import RiskLimits, RiskState, limits_for, position_size
-from trader.strategy import Params, decide, market_uptrend, params_for
+from trader.strategy import Params, decide, market_uptrend, params_for, threshold_mode
 
 
 @dataclass
@@ -257,6 +257,9 @@ def main():
                         help="fixed buy threshold (default: the model's calibrated one)")
     parser.add_argument("--exit", type=float, default=None)
     parser.add_argument("--no-random", action="store_true", help="skip the random-picks comparison")
+    parser.add_argument("--skill-test", action="store_true",
+                        help="turn off the daily-loss and drawdown stops so the whole period is traded "
+                             "(shows the model's real skill; the live bot always keeps the stops)")
     args = parser.parse_args()
 
     u = config.universe(args.universe)
@@ -267,10 +270,11 @@ def main():
     preds = pd.read_csv(path)
     preds["timestamp"] = pd.to_datetime(preds["timestamp"], utc=True)
 
-    fixed = args.enter is not None or config.THRESHOLD_MODE == "fixed"
+    fixed = args.enter is not None or threshold_mode(u) == "fixed"
     overrides = {k: v for k, v in (("enter_threshold", args.enter), ("exit_threshold", args.exit)) if v is not None}
     params = params_for({"kind": "think_ahead"} if args.model.startswith("think_ahead") else None, u, **overrides)
-    res = simulate(preds, u, params, limits_for(u), use_calibrated_thresholds=not fixed)
+    limits = limits_for(u, **({"max_drawdown": 1.0, "max_daily_loss": 1.0} if args.skill_test else {}))
+    res = simulate(preds, u, params, limits, use_calibrated_thresholds=not fixed)
     start, end = res.equity.index[0].date(), res.equity.index[-1].date()
     rule = (f"enter > {params.enter_threshold}, exit < {params.exit_threshold}" if fixed
             else f"calibrated: top {1 - config.ENTER_QUANTILE:.0%} to buy")
@@ -278,7 +282,7 @@ def main():
           f"({rule}, {u.get('order_type', 'market')} orders, round trip {config.round_trip_cost(u):.2%})")
     print_metrics(res.metrics)
     if not args.no_random:
-        rand = random_control(preds, u, params, limits_for(u), use_calibrated_thresholds=not fixed)
+        rand = random_control(preds, u, params, limits, use_calibrated_thresholds=not fixed)
         beats = sum(res.metrics["strategy_total_return"] > r for r in rand)
         print(f"  random picks    median {np.median(rand):+.2%}  (range {min(rand):+.2%} to {max(rand):+.2%})")
         print(f"  AI vs random    beats {beats} of {len(rand)} random runs")

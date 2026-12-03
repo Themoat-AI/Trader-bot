@@ -88,4 +88,4 @@ def scorecard(db_path, universe, bars, horizon, cost):
 
 
 def evaluation_horizon(meta):
-    return config.DECISION_HORIZON if meta.get("kind") == "think_ahead" else config.HORIZON_BARS
+    return config.HORIZON_BARS if meta.get("kind", "classifier") == "classifier" else config.DECISION_HORIZON

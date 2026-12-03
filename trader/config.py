@@ -35,10 +35,18 @@ UNIVERSES = {
         "order_type": "limit",
         "maker_fee": 0.0015,
         "bars_per_year": 24 * 365,    # crypto trades every hour of the year
-        # Per-market overrides of the strategy/risk settings below.
-        # Crypto: your settings (hold ~4 days, 2% stop) lost least in the backtest.
-        "strategy": {},
-        "risk": {},
+        # Model: "outlook" thinks ahead — the chance of beating fees over 1, 3 AND 7
+        # days; it buys on the weakest of the three. Rules: "selective + trend filter" —
+        # buy only the model's top 10% most confident calls, only while BTC is above
+        # its weekly average, hold 1-3 days.
+        # Dec 2026 skill test (Sep 2025-Dec 2026, crypto -64%, stops off): +3.2%
+        # (worst drop -6.3%) vs -5.3% for random picks under the same rules.
+        # The previous rules here (buy above 0.20, 2% stop, any number of coins)
+        # lost 86.7% in the same test.
+        "model": "outlook",
+        "threshold_mode": "quantile",
+        "strategy": {"min_hold_bars": 24, "max_hold_bars": 72, "stop_loss": 0.10, "regime_filter": True},
+        "risk": {"max_positions": 3},
     },
     "stocks": {
         "asset_class": "stock",
@@ -51,8 +59,10 @@ UNIVERSES = {
         "bars_per_year": 7 * 252,     # 7 regular-session hourly bars per trading day
         # Stocks: the shorter-hold rules tested best (+3.2% vs -3.9% with the crypto
         # settings, which churned through 440 trades holding up to 10 stocks).
+        "model": "ensemble",
+        "threshold_mode": "fixed",
         "strategy": {"enter_threshold": 0.40, "exit_threshold": 0.33, "min_hold_bars": 6,
-                     "max_hold_bars": 48, "stop_loss": 0.05},
+                     "max_hold_bars": 48, "stop_loss": 0.05, "regime_filter": False},
         "risk": {"max_positions": 3},
     },
 }
@@ -99,10 +109,10 @@ WALK_FORWARD_START = 0.4   # first fold trains on the first 40% of history
 # ---------------------------------------------------------------------------
 # Strategy
 # ---------------------------------------------------------------------------
+# Default for markets that don't set "threshold_mode" themselves:
 # "fixed": use ENTER_THRESHOLD / EXIT_THRESHOLD (or a market's override above).
 # "quantile": after each retrain, buy only when a prediction is in the model's top
-# (1 - ENTER_QUANTILE) most confident on held-out data. Adapts per market and per
-# retrain, but did NOT beat fixed thresholds in the Dec 2026 backtests.
+# (1 - ENTER_QUANTILE) most confident on held-out data. Adapts per market and per retrain.
 THRESHOLD_MODE = "fixed"
 ENTER_QUANTILE = 0.90
 EXIT_QUANTILE = 0.50

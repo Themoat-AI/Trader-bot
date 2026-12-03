@@ -152,3 +152,14 @@ def test_pattern_net_save_load(tmp_path):
     nn.save(tmp_path / "p.npz", nn.Ensemble([model]), nn.Standardizer().fit(feats), {})
     loaded, _, _ = nn.load(tmp_path / "p.npz")
     np.testing.assert_allclose(loaded.predict((seq, feats)), model.predict((seq, feats)))
+
+
+def test_gradient_check_multi_output_probabilities():
+    rng = np.random.default_rng(7)
+    X, Y = rng.normal(size=(30, 4)), (rng.random((30, 3)) > 0.5).astype(float)
+    model = nn.MLP(4, [5], seed=2, n_out=3, loss="bce")
+    for layer in model.layers:
+        if isinstance(layer, nn.Dense):
+            layer.b[:] = rng.normal(0, 0.1, layer.b.shape)
+    assert nn.gradient_check(model, X, Y, l2=1e-3, samples_per_param=20) < 1e-6
+    assert model.predict(X).shape == (30, 3)

@@ -53,9 +53,11 @@ def test_trend_filter_blocks_new_buys_only():
 def test_params_use_model_calibration():
     from trader import config
     from trader.strategy import params_for
-    p = params_for({"enter_threshold": 0.71, "exit_threshold": 0.42})
-    if config.THRESHOLD_MODE == "quantile":
-        assert (p.enter_threshold, p.exit_threshold) == (0.71, 0.42)
+    meta = {"enter_threshold": 0.71, "exit_threshold": 0.42}
+    p = params_for(meta, {"threshold_mode": "quantile"})
+    assert (p.enter_threshold, p.exit_threshold) == (0.71, 0.42)
+    fixed = params_for(meta, {"threshold_mode": "fixed", "strategy": {"enter_threshold": 0.3}})
+    assert fixed.enter_threshold == 0.3
 
 
 def test_limit_price_and_qty_rounding():

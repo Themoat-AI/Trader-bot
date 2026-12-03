@@ -26,11 +26,12 @@ Alpaca bars ─► features.py ─► nn.py (MLP, from scratch) ─► strategy.
 | `trader/risk.py` | Position sizing by volatility, max positions, daily loss limit, drawdown kill switch |
 | `trader/backtest.py` | Hour-by-hour portfolio simulation with fees + slippage, metrics and an equity chart |
 | `trader/broker.py` | Alpaca paper-trading wrapper |
-| `trader/journal.py` | SQLite log of every decision, order and equity snapshot |
+| `trader/journal.py` | SQLite log of every decision, order, equity snapshot and scorecard |
+| `trader/scorecard.py` | Grades live predictions against what happened; sets position-size trust |
 | `trader/bot.py` | The live bot |
 | `trader/dashboard.py` | Streamlit dashboard |
 | `trader/report.py` | Markdown summary of the journal (shown on GitHub Actions runs) |
-| `tests/` | 23 tests: no-lookahead, gradient check, XOR, fee math, risk rules, bot cycle |
+| `tests/` | 52 tests: no-lookahead, gradient checks (incl. convolutions), limit fills, scorecard, bot cycle |
 | `learning/` | The original day-one scripts |
 | `deploy/` | State scripts for GitHub Actions, plus a systemd service + retrain script for your own server |
 | `.github/workflows/` | Hourly trading, weekly retraining and tests on GitHub Actions |
@@ -40,26 +41,32 @@ Alpaca bars ─► features.py ─► nn.py (MLP, from scratch) ─► strategy.
 model predicted the next 1 hour, where moves are smaller than fees, so it couldn't
 profit even when it was right.
 
-### How the AI learns
-- **Ensemble of 5 networks** ([16, 8] hidden units, dropout 0.1), averaged for steadier probabilities.
-- **Recent data counts more**: an example's weight halves every 180 days, so the model adapts to the current market.
-- **Retrained every day** on the latest 2 years of hourly bars.
-- **19 features**, including 3-day/1-week momentum, position in the weekly range and
-  **relative strength** (how a symbol ranks against the others at the same moment).
+### How the AI learns and thinks
+- **Thinks ahead (crypto):** the "outlook" network predicts the chance of beating trading
+  fees over **1, 3 and 7 days at once**, and only buys when the weakest of the three is in
+  its top 10% most confident calls.
+- **Ensemble of 5 networks** ([16, 8] hidden units, dropout 0.1), averaged for steadier predictions.
+- **Recent data counts more** (weight halves every 180 days) and it **retrains every day**.
+- **19 features** including momentum, weekly range position and **relative strength** vs the other symbols.
+- **Learns from its own record:** every hour it grades its past live predictions against what
+  actually happened (the live scorecard), and **bets smaller until its live skill is
+  statistically convincing** (0.5x when unproven, down to 0.25x if clearly bad, 1.0x when proven).
+- Also built and tested, but off because they didn't win: a **pattern-reading convolutional
+  network** that reads the raw last 48 bars (`pattern` recipe), and a **return-size predictor**
+  (`think_ahead` recipe). Switch with `"model"` in `trader/config.py`.
 
 ### Strategy and risk rules (per market, in `trader/config.py`)
 | | Crypto | Stocks |
 |---|---|---|
-| Buy when P(beats fees) > | 0.20 | 0.40 |
-| Sell when P < (after min hold) | 0.50 | 0.33 |
-| Hold | 95–100 hours | 6–48 hours |
-| Stop loss | 2% | 5% |
-| Max positions | 100 (cash runs out at ~10) | 3 |
+| Model | outlook (1/3/7-day) | ensemble (1-day) |
+| Buy when | in the model's top 10% most confident **and** BTC above its weekly average | P(beats fees) > 0.40 |
+| Sell when | confidence falls to the model's median (after 24h), or after 72h | P < 0.33 (after 6h), or after 48h |
+| Stop loss | 10% | 5% |
+| Max positions | 3 | 3 |
+| Orders | **limit orders** at the bid/ask (0.15% maker fee); stops use market orders | market |
 
-Always: max 10% of equity per position (smaller for volatile assets), stop opening trades
-for the day at −2%, shut down at −15% from peak. Optional, off by default because they
-didn't win in backtests: `THRESHOLD_MODE = "quantile"` (self-calibrating thresholds) and
-`REGIME_FILTER` (no buys while BTC/SPY is below its weekly average).
+Always: max 10% of equity per position (smaller for volatile assets, and scaled by the live
+scorecard), stop opening trades for the day at −2%, shut down at −15% from peak.
 
 ## Setup
 
@@ -83,6 +90,7 @@ python -m trader.data                   # download 2 years of hourly bars
 python -m trader.train                  # walk-forward test + train the final model
 python -m trader.backtest               # simulate trading on out-of-sample predictions
 python -m trader.backtest --model logistic
+python -m trader.backtest --skill-test       # no loss stops: shows real skill vs random
 python -m trader.bot --once             # one dry-run cycle (no orders)
 python -m trader.bot                    # dry run, every hour
 python -m trader.bot --live             # place PAPER orders every hour
@@ -96,30 +104,30 @@ Two markets, each with its own model:
 
 Use `--universe stocks` on any command to work with stocks; crypto is the default.
 
-## Results (out-of-sample walk-forward, after costs, Dec 2026)
+## Results (Dec 2026 research, out-of-sample walk-forward, after costs)
 
-**Prediction skill** (AUC, 0.5 = coin flip):
+Every backtest also replays the same rules with **randomly shuffled picks**. If the AI can't
+beat random picks, its result is luck. The "skill test" runs with the loss stops off so the
+whole period is traded.
 
-| | Logistic (1 neuron) | Single network | 5-network ensemble |
-|---|---|---|---|
-| Crypto, 11 coins | 0.522 | 0.535 | 0.533 (best calibrated) |
-| Stocks, 11 symbols | 0.509 | 0.487 | 0.492 |
+**Crypto** (11 coins, Sep 2025 – Dec 2026, buy & hold **−63.7%**):
 
-The new features raised crypto skill from 0.517 to 0.535. Stocks show **no learnable
-signal** with ~2 years of hourly data.
-
-**Backtest with the chosen per-market rules** (ensemble):
-
-| | Bot | Buy & hold | Bot worst drop | Trades |
+| Model | AUC | Selective rules | Selective + trend filter | vs random |
 |---|---|---|---|---|
-| Crypto (Sep 2025 – Dec 2026) | −5.6% | −63.7% | −16.0% | 87 |
-| Stocks (Oct 2025 – Dec 2026) | +3.2% | +6.5% | −7.4% | 142 |
+| Ensemble (1-day) | 0.543 | −21.0% | −6.2% | beats 5/5 |
+| **Outlook (1/3/7-day)** | **0.545** | **−18.6%** | **+3.2%** (worst drop −6.3%) | **beats 4/5** (random −5.3%) |
+| Pattern network (CNN) | 0.533 | −31.4% | −9.3% | beats 5/5 |
+| Return-size predictor | 0.499 | −24.0% | −25.7% | beats 0/5 |
 
-**What was tried and didn't help:** self-calibrating thresholds, a market trend filter,
-predicting "beats the other coins" instead of "goes up", 72-hour horizons, and ranking
-coins to hold the top 3. The coin ranking does beat random picks when trading hourly,
-but Alpaca's 0.25% crypto fee costs more than that edge earns; traded once a day it is
-no better than random. **Trading costs, not network size, are the main obstacle.**
+The old crypto rules (buy above 0.20, 2% stop, any number of coins) lost **−86.7%** in the
+skill test: the tight stop sold on normal noise and the bot bought straight back.
+
+**Stocks** (11 symbols, Oct 2025 – Dec 2026, buy & hold +6.5%): no model shows consistent
+skill (AUC 0.49–0.51). The current rules made +5.5% (beat random 4/5), mostly from being invested.
+
+**Honest caveats:** one 15-month period, mostly a crypto crash; several models and rule
+styles were tried before choosing, so live results will likely be weaker. The live
+scorecard exists to catch exactly that.
 
 ## Ideas to improve the edge
 - Different horizons (`HORIZON_BARS` = 6, 48, 168) and thresholds. Change one thing at a

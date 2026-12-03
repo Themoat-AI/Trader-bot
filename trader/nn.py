@@ -84,8 +84,11 @@ def bce_with_logits(z, y, weights=None):
     """Binary cross-entropy computed from the raw logit z (numerically stable).
     `weights` lets some examples count more (e.g. recent ones).
     Returns (loss, dLoss/dz)."""
-    w = np.ones_like(z) if weights is None else weights
+    y = y.reshape(z.shape)
+    w = np.ones(len(z)) if weights is None else weights
     w = w / w.sum()
+    if z.ndim == 2:                       # several yes/no questions at once: average them
+        w = w[:, None] / z.shape[1]
     loss = np.sum(w * (np.maximum(z, 0) - z * y + np.log1p(np.exp(-np.abs(z)))))
     grad = w * (sigmoid(z) - y)
     return loss, grad
@@ -144,15 +147,20 @@ class MLP:
         return self.forward(X)[:, 0]
 
     def predict_proba(self, X):
-        return sigmoid(self.logits(X))
+        out = sigmoid(self.forward(X))
+        return out[:, 0] if out.shape[1] == 1 else out
 
     def predict(self, X):
         """Probabilities for "bce" models, predicted numbers (n, n_out) for "mse"."""
         return self.predict_proba(X) if self.loss == "bce" else self.forward(X)
 
+    def _bce_out(self, out):
+        return out[:, 0] if out.shape[1] == 1 else out
+
     def loss_value(self, X, y, weights=None):
         out = self.forward(X)
-        return (bce_with_logits(out[:, 0], y, weights) if self.loss == "bce" else mse(out, y, weights))[0]
+        return (bce_with_logits(self._bce_out(out), y, weights) if self.loss == "bce"
+                else mse(out, y, weights))[0]
 
     def backward(self, grad_out):
         grad = grad_out if grad_out.ndim == 2 else grad_out[:, None]
@@ -168,7 +176,7 @@ class MLP:
     def loss_and_grads(self, X, y, l2=0.0, weights=None):
         out = self.forward(X)
         if self.loss == "bce":
-            loss, grad = bce_with_logits(out[:, 0], y, weights)
+            loss, grad = bce_with_logits(self._bce_out(out), y, weights)
         else:
             loss, grad = mse(out, y, weights)
         self.backward(grad)

@@ -176,6 +176,10 @@ def load_model(u):
     model, scaler, meta = nn.load(path)
     if meta["features"] != FEATURE_COLUMNS:
         raise SystemExit("Model was trained with different features. Retrain: python -m trader.train")
+    wanted = u.get("model", config.MODEL_RECIPE)
+    if meta.get("recipe", "ensemble") != wanted:
+        raise SystemExit(f"Saved model is '{meta.get('recipe', 'ensemble')}' but config wants '{wanted}'. "
+                         f"Retrain: python -m trader.train --universe {u['name']}")
     return model, scaler, meta
 
 

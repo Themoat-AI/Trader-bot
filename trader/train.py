@@ -39,6 +39,8 @@ def prepare(u, bars=None):
     for h in config.THINK_HORIZONS:
         df[f"fwd_ret_{h}"] = g.shift(-h) / df["close"] - 1
         df[f"fwd_z_{h}"] = (df[f"fwd_ret_{h}"] / (df["vol_24"] * np.sqrt(h))).clip(-4, 4)
+        df[f"fwd_win_{h}"] = np.where(df[f"fwd_ret_{h}"].isna(), np.nan,
+                                      (df[f"fwd_ret_{h}"] > config.round_trip_cost(u)).astype(float))
     return df.dropna(subset=FEATURE_COLUMNS).reset_index(drop=True)
 
 
@@ -71,18 +73,27 @@ class Recipe:
     ensemble: int = config.ENSEMBLE_SIZE
     dropout: float = config.DROPOUT
     half_life_days: float = config.RECENCY_HALF_LIFE_DAYS
-    kind: str = "classifier"   # "classifier" (will it beat fees?) or "think_ahead" (how much, 1/3/7 days)
+    kind: str = "classifier"   # "classifier": will the next day beat fees?
+                               # "think_ahead": how much will it move over 1/3/7 days?
+                               # "outlook": chance of beating fees over 1, 3 AND 7 days
     arch: str = "mlp"          # "mlp" (features only) or "pattern" (also reads the raw recent chart)
     epochs: int = config.EPOCHS
     patience: int = config.PATIENCE
 
     @property
     def target_columns(self):
-        return ["target"] if self.kind == "classifier" else [f"fwd_z_{h}" for h in config.THINK_HORIZONS]
+        if self.kind == "classifier":
+            return ["target"]
+        prefix = "fwd_z" if self.kind == "think_ahead" else "fwd_win"
+        return [f"{prefix}_{h}" for h in config.THINK_HORIZONS]
 
     @property
     def purge(self):
         return config.HORIZON_BARS if self.kind == "classifier" else max(config.THINK_HORIZONS)
+
+    @property
+    def loss(self):
+        return "mse" if self.kind == "think_ahead" else "bce"
 
 
 RECIPES = {
@@ -90,6 +101,7 @@ RECIPES = {
     "mlp": Recipe(ensemble=1, dropout=0.0, half_life_days=0),                   # single network
     "ensemble": Recipe(),                                                       # 5 networks
     "think_ahead": Recipe(kind="think_ahead"),                                  # how much, 1/3/7 days
+    "outlook": Recipe(kind="outlook"),                                          # beat fees at 1/3/7 days?
     # Pattern-reading networks train slower, so fewer members and earlier stopping.
     "pattern": Recipe(arch="pattern", ensemble=3, epochs=30, patience=6),
     "pattern_think_ahead": Recipe(kind="think_ahead", arch="pattern", ensemble=3, epochs=30, patience=6),
@@ -111,6 +123,9 @@ def score_rows(model, scaler, df, kind, u, seq=None):
     X = model_inputs(scaler, df, seq)
     if kind == "classifier":
         return model.predict(X)
+    if kind == "outlook":
+        # Buy only when the outlook is good over every horizon: score = the weakest of them.
+        return model.predict(X).min(axis=1)
     z = model.predict(X)
     k = config.THINK_HORIZONS.index(config.DECISION_HORIZON)
     expected = z[:, k] * df["vol_24"].to_numpy() * np.sqrt(config.DECISION_HORIZON)
@@ -143,7 +158,7 @@ def fit(train_df, recipe=None, seed=config.SEED, verbose=False, u=None, seq=None
     Xv = model_inputs(scaler, val_part, seq[val_part.index] if use_seq else None)
     y, yv = fit_part[cols].to_numpy().squeeze(squeeze), val_part[cols].to_numpy().squeeze(squeeze)
     w = recency_weights(fit_part["timestamp"], recipe.half_life_days)
-    loss, n_out = ("bce", 1) if recipe.kind == "classifier" else ("mse", len(cols))
+    loss, n_out = recipe.loss, len(cols)
 
     members = []
     for k in range(recipe.ensemble):
@@ -158,9 +173,10 @@ def fit(train_df, recipe=None, seed=config.SEED, verbose=False, u=None, seq=None
                  verbose=verbose, sample_weight=w)
         members.append(m)
     model = members[0] if len(members) == 1 else nn.Ensemble(members)
-    if recipe.kind != "classifier":
+    if recipe.kind == "think_ahead":
         return model, scaler, {"enter_threshold": config.EV_ENTER, "exit_threshold": config.EV_EXIT}
-    return model, scaler, calibrate(model.predict(Xv))
+    val_scores = model.predict(Xv)
+    return model, scaler, calibrate(val_scores if val_scores.ndim == 1 else val_scores.min(axis=1))
 
 
 def calibrate(val_probs):
