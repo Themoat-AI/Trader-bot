@@ -23,12 +23,14 @@ def wait_for_fill(client, order_id, timeout=60):
     raise SystemExit(f"Order {order_id} not filled after {timeout}s (status {order.status})")
 
 
-def latest_price(symbol):
+def latest_quote(symbol):
+    """Current best bid and ask (more up to date than the last trade)."""
     from alpaca.data.historical import CryptoHistoricalDataClient
-    from alpaca.data.requests import CryptoLatestTradeRequest
+    from alpaca.data.requests import CryptoLatestQuoteRequest
 
     client = CryptoHistoricalDataClient(config.ALPACA_API_KEY, config.ALPACA_SECRET_KEY)
-    return float(client.get_crypto_latest_trade(CryptoLatestTradeRequest(symbol_or_symbols=symbol))[symbol].price)
+    q = client.get_crypto_latest_quote(CryptoLatestQuoteRequest(symbol_or_symbols=symbol))[symbol]
+    return float(q.bid_price), float(q.ask_price)
 
 
 def main():
@@ -49,13 +51,17 @@ def main():
     print(f"Paper account equity before: ${before['equity']:,.2f}")
 
     if args.limit:
-        price = latest_price(symbol)
-        print(f"Latest {symbol} price ${price:,.6g}")
-        far = broker.buy(symbol, args.dollars, limit_price=price * 0.8)
+        leftover = broker.cancel_open_orders()
+        if leftover:
+            print(f"Cancelled leftover open orders for: {leftover}")
+        bid, ask = latest_quote(symbol)
+        price = ask
+        print(f"{symbol} bid ${bid:,.6g} / ask ${ask:,.6g}")
+        far = broker.buy(symbol, args.dollars, limit_price=bid * 0.8)
         print(f"Placed a limit buy 20% below the price (won't fill): {far}")
         time.sleep(3)
         print(f"Cancelled waiting orders for: {broker.cancel_open_orders()}")
-        print(f"Limit-buying ${args.dollars:.2f} of {symbol} just above the price...")
+        print(f"Limit-buying ${args.dollars:.2f} of {symbol} at 1% above the ask (fills immediately)...")
         buy = wait_for_fill(broker.client, broker.buy(symbol, args.dollars, limit_price=price * 1.01))
     else:
         print(f"Buying ${args.dollars:.2f} of {symbol}...")
@@ -66,7 +72,8 @@ def main():
     print(f"Selling {symbol}...")
     if args.limit:
         qty = broker.positions()[symbol]["qty"]
-        sell = wait_for_fill(broker.client, broker.sell(symbol, limit_price=float(buy.filled_avg_price) * 0.99, qty=qty))
+        bid, _ = latest_quote(symbol)
+        sell = wait_for_fill(broker.client, broker.sell(symbol, limit_price=bid * 0.99, qty=qty))
     else:
         sell = wait_for_fill(broker.client, broker.sell(symbol))
     print(f"  filled {float(sell.filled_qty):.8f} @ ${float(sell.filled_avg_price):,.6g}")
