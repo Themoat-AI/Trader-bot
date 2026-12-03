@@ -3,7 +3,7 @@
 Because both call decide(), a strategy that works in the backtest is exactly
 the strategy that runs live.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from trader import config
 
@@ -15,9 +15,25 @@ class Params:
     min_hold_bars: int = config.MIN_HOLD_BARS
     max_hold_bars: int = config.MAX_HOLD_BARS
     stop_loss: float = config.STOP_LOSS
+    regime_filter: bool = config.REGIME_FILTER
 
 
-def decide(p_up, holding, bars_held=0, entry_price=None, price=None, params=Params()):
+def params_for(meta=None, u=None, **overrides):
+    """Strategy settings for a market and its trained model: the defaults, then
+    the market's overrides from config, then (in quantile mode) the thresholds
+    the model calibrated when it was trained."""
+    p = Params(**{**(u or {}).get("strategy", {}), **overrides})
+    if config.THRESHOLD_MODE == "quantile" and meta and "enter_threshold" in meta:
+        p = replace(p, enter_threshold=meta["enter_threshold"], exit_threshold=meta["exit_threshold"])
+    return p
+
+
+def market_uptrend(mkt_sma_ratio_168):
+    """The market (BTC or SPY) is above its 1-week average price."""
+    return mkt_sma_ratio_168 is None or mkt_sma_ratio_168 != mkt_sma_ratio_168 or mkt_sma_ratio_168 > 0
+
+
+def decide(p_up, holding, bars_held=0, entry_price=None, price=None, params=Params(), uptrend=True):
     """Return (action, reason). action is "BUY", "SELL" or "HOLD".
 
     Risk limits (position count, daily loss, drawdown) are checked separately in
@@ -32,5 +48,7 @@ def decide(p_up, holding, bars_held=0, entry_price=None, price=None, params=Para
             return "SELL", "model turned negative"
         return "HOLD", "in position"
     if p_up > params.enter_threshold:
+        if params.regime_filter and not uptrend:
+            return "HOLD", "market downtrend"
         return "BUY", "model confident"
     return "HOLD", "no signal"

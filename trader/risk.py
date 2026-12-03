@@ -17,6 +17,11 @@ class RiskLimits:
     max_drawdown: float = config.MAX_DRAWDOWN
 
 
+def limits_for(u=None, **overrides):
+    """Risk limits for a market: the defaults plus the market's overrides from config."""
+    return RiskLimits(**{**(u or {}).get("risk", {}), **overrides})
+
+
 def position_size(equity, cash, vol, limits=RiskLimits()):
     """Dollars to put into a new position.
 

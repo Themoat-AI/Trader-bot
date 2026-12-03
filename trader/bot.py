@@ -22,8 +22,8 @@ from trader import config, nn
 from trader.data import drop_unfinished, fetch_bars
 from trader.features import FEATURE_COLUMNS, make_features, regularize
 from trader.journal import Journal
-from trader.risk import RiskLimits, RiskState, position_size
-from trader.strategy import Params, decide
+from trader.risk import RiskLimits, RiskState, limits_for, position_size
+from trader.strategy import Params, decide, market_uptrend, params_for
 
 log = logging.getLogger("trader")
 
@@ -70,6 +70,7 @@ def run_cycle(u, model, scaler, broker, journal, risk, params=Params(), limits=R
     probs = pd.Series(model.predict_proba(scaler.transform(latest[FEATURE_COLUMNS].to_numpy())),
                       index=latest.index)
     actions = []
+    uptrend = market_uptrend(float(latest["mkt_sma_ratio_168"].iloc[0]))
 
     # --- exits ---
     for symbol, pos in list(positions.items()):
@@ -97,7 +98,7 @@ def run_cycle(u, model, scaler, broker, journal, risk, params=Params(), limits=R
         if symbol in positions:
             continue
         price, p = float(latest.at[symbol, "close"]), float(probs[symbol])
-        action, reason = decide(p, False, params=params)
+        action, reason = decide(p, False, params=params, uptrend=uptrend)
         if action == "BUY":
             allowed, why = risk.can_open(acct["equity"], open_count)
             dollars = position_size(acct["equity"], cash, float(latest.at[symbol, "vol_24"]), limits)
@@ -147,6 +148,8 @@ def main():
     parser.add_argument("--universe", default=config.UNIVERSE)
     parser.add_argument("--live", action="store_true", help="place paper orders (default: dry run)")
     parser.add_argument("--once", action="store_true")
+    parser.add_argument("--check-model", action="store_true",
+                        help="exit 0 if a usable model exists, 1 if it must be (re)trained")
     args = parser.parse_args()
 
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -157,14 +160,18 @@ def main():
 
     u = config.universe(args.universe)
     dry_run = config.DRY_RUN and not args.live
-    model, scaler, meta = load_model(u)
+    model, scaler, meta = load_model(u)   # exits with an error if missing or outdated
+    if args.check_model:
+        return
     broker = AlpacaBroker(u, dry_run=dry_run)
     journal = Journal(config.JOURNAL_DB, u["name"])
     risk = RiskState()
     risk.peak_equity = journal.peak_equity()   # survive restarts without forgetting the peak
 
-    log.info("Bot started: universe=%s symbols=%s dry_run=%s model trained until %s",
-             u["name"], u["symbols"], dry_run, meta["trained_until"])
+    params, limits = params_for(meta, u), limits_for(u)
+    log.info("Bot started: universe=%s symbols=%s dry_run=%s model trained until %s, "
+             "buy above %.3f, sell below %.3f, max %d positions", u["name"], u["symbols"], dry_run,
+             meta["trained_until"], params.enter_threshold, params.exit_threshold, limits.max_positions)
     if args.once and journal.has_bar(last_finished_bar()):
         # Scheduled runs fire every 15 minutes in case GitHub skips some; only the
         # first one after each hourly bar closes actually trades.
@@ -174,7 +181,7 @@ def main():
     errors = 0
     while True:
         try:
-            run_cycle(u, model, scaler, broker, journal, risk)
+            run_cycle(u, model, scaler, broker, journal, risk, params, limits)
             errors = 0
         except Exception:
             errors += 1

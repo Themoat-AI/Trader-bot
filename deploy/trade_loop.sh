@@ -13,13 +13,14 @@ while :; do
   git -C state pull -q --rebase origin bot-state 2>/dev/null || true
 
   for u in $TRADER_UNIVERSES; do
-    if [ ! -f "state/models/$u.npz" ]; then
-      echo "::group::Training first model for $u"
-      python -m trader.data --universe "$u" && python -m trader.train --universe "$u" \
-        && python -m trader.backtest --universe "$u" || echo "::warning::Training $u failed"
+    # Missing model, or one trained with older features after a code update: train now.
+    if ! python -m trader.bot --universe "$u" --check-model >/dev/null 2>&1; then
+      echo "::group::Training model for $u"
+      python -m trader.data --universe "$u" && python -m trader.train --universe "$u" --skip-walk-forward \
+        || echo "::warning::Training $u failed"
       echo "::endgroup::"
     fi
-    if [ -f "state/models/$u.npz" ]; then
+    if python -m trader.bot --universe "$u" --check-model >/dev/null 2>&1; then
       python -m trader.bot --once --universe "$u" $live_flag || echo "::warning::$u cycle failed"
     fi
   done

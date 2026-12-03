@@ -54,11 +54,40 @@ class ReLU:
         return []
 
 
-def bce_with_logits(z, y):
+class Dropout:
+    """During training, randomly switch off a fraction of neurons each step so
+    the network can't rely on any single one (less memorizing of noise).
+    Does nothing at prediction time."""
+
+    def __init__(self, rate, rng):
+        self.rate, self.rng, self.training = rate, rng, False
+
+    def forward(self, x):
+        if not self.training or self.rate == 0:
+            self.mask = None
+            return x
+        # "Inverted" dropout: scale survivors up so the average signal is unchanged.
+        self.mask = (self.rng.random(x.shape) >= self.rate) / (1 - self.rate)
+        return x * self.mask
+
+    def backward(self, grad_out):
+        return grad_out if self.mask is None else grad_out * self.mask
+
+    def params(self):
+        return []
+
+    def grads(self):
+        return []
+
+
+def bce_with_logits(z, y, weights=None):
     """Binary cross-entropy computed from the raw logit z (numerically stable).
+    `weights` lets some examples count more (e.g. recent ones).
     Returns (loss, dLoss/dz)."""
-    loss = np.mean(np.maximum(z, 0) - z * y + np.log1p(np.exp(-np.abs(z))))
-    grad = (sigmoid(z) - y) / len(y)
+    w = np.ones_like(z) if weights is None else weights
+    w = w / w.sum()
+    loss = np.sum(w * (np.maximum(z, 0) - z * y + np.log1p(np.exp(-np.abs(z)))))
+    grad = w * (sigmoid(z) - y)
     return loss, grad
 
 
@@ -66,7 +95,7 @@ class MLP:
     """Multi-layer perceptron for binary classification.
     hidden=[] gives logistic regression — your original one-neuron model."""
 
-    def __init__(self, n_in, hidden, seed=0):
+    def __init__(self, n_in, hidden, seed=0, dropout=0.0):
         rng = np.random.default_rng(seed)
         self.sizes = [n_in, *hidden, 1]
         self.layers = []
@@ -74,6 +103,13 @@ class MLP:
             self.layers.append(Dense(a, b, rng))
             if i < len(self.sizes) - 2:
                 self.layers.append(ReLU())
+                if dropout > 0:
+                    self.layers.append(Dropout(dropout, rng))
+
+    def train_mode(self, on):
+        for layer in self.layers:
+            if isinstance(layer, Dropout):
+                layer.training = on
 
     def logits(self, X):
         out = X
@@ -95,9 +131,9 @@ class MLP:
     def grads(self):
         return [g for layer in self.layers for g in layer.grads()]
 
-    def loss_and_grads(self, X, y, l2=0.0):
+    def loss_and_grads(self, X, y, l2=0.0, weights=None):
         z = self.logits(X)
-        loss, dz = bce_with_logits(z, y)
+        loss, dz = bce_with_logits(z, y, weights)
         self.backward(dz)
         weights = [layer.W for layer in self.layers if isinstance(layer, Dense)]
         loss += 0.5 * l2 * sum((W ** 2).sum() for W in weights)
@@ -135,20 +171,24 @@ class Adam:
 
 
 def train(model, X, y, X_val, y_val, epochs=30, batch_size=256, lr=1e-3, l2=1e-4,
-          patience=5, seed=0, verbose=False):
+          patience=5, seed=0, verbose=False, sample_weight=None):
     """Mini-batch training with early stopping on validation loss.
-    Keeps the weights from the best validation epoch."""
+    Keeps the weights from the best validation epoch.
+    sample_weight: how much each training example counts (e.g. more for recent ones)."""
     rng = np.random.default_rng(seed)
     opt = Adam(model.params(), lr=lr)
     best_loss, best_weights, bad_epochs = np.inf, model.get_weights(), 0
     history = []
     for epoch in range(epochs):
         order = rng.permutation(len(X))   # shuffling WITHIN the training set is fine
+        model.train_mode(True)
         for start in range(0, len(X), batch_size):
             idx = order[start:start + batch_size]
-            model.loss_and_grads(X[idx], y[idx], l2)
+            w = None if sample_weight is None else sample_weight[idx]
+            model.loss_and_grads(X[idx], y[idx], l2, w)
             opt.step(model.grads())
-        train_loss = bce_with_logits(model.logits(X), y)[0]
+        model.train_mode(False)
+        train_loss = bce_with_logits(model.logits(X), y, sample_weight)[0]
         val_loss = bce_with_logits(model.logits(X_val), y_val)[0]
         history.append((train_loss, val_loss))
         if verbose:
@@ -197,17 +237,43 @@ class Standardizer:
         return (X - self.mean) / self.std
 
 
+class Ensemble:
+    """Several networks trained with different random seeds; the prediction is
+    their average. Individual networks are noisy guessers — averaging them gives
+    steadier, better-calibrated probabilities."""
+
+    def __init__(self, members):
+        self.members = members
+
+    @property
+    def sizes(self):
+        return self.members[0].sizes
+
+    def predict_proba(self, X):
+        return np.mean([m.predict_proba(X) for m in self.members], axis=0)
+
+
 def save(path, model, scaler, meta):
-    arrays = {f"p{i}": p for i, p in enumerate(model.params())}
-    np.savez(path, mean=scaler.mean, std=scaler.std, sizes=np.array(model.sizes),
-             meta=json.dumps(meta), **arrays)
+    members = model.members if isinstance(model, Ensemble) else [model]
+    arrays = {f"m{k}_p{i}": p for k, m in enumerate(members) for i, p in enumerate(m.params())}
+    np.savez(path, mean=scaler.mean, std=scaler.std, sizes=np.array(members[0].sizes),
+             n_members=len(members), meta=json.dumps(meta), **arrays)
 
 
 def load(path):
     data = np.load(path, allow_pickle=False)
     sizes = data["sizes"].tolist()
-    model = MLP(sizes[0], sizes[1:-1])
-    model.set_weights([data[f"p{i}"] for i in range(len(model.params()))])
+    members = []
+    if "n_members" in data:
+        for k in range(int(data["n_members"])):
+            m = MLP(sizes[0], sizes[1:-1])
+            m.set_weights([data[f"m{k}_p{i}"] for i in range(len(m.params()))])
+            members.append(m)
+    else:  # older single-network files
+        m = MLP(sizes[0], sizes[1:-1])
+        m.set_weights([data[f"p{i}"] for i in range(len(m.params()))])
+        members.append(m)
     scaler = Standardizer()
     scaler.mean, scaler.std = data["mean"], data["std"]
+    model = members[0] if len(members) == 1 else Ensemble(members)
     return model, scaler, json.loads(str(data["meta"]))

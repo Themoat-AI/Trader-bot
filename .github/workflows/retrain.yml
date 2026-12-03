@@ -1,9 +1,9 @@
-# Downloads fresh data, retrains the model and re-runs the backtest every week.
+# Downloads fresh data, retrains the models and re-runs the backtests every day.
 name: Retrain
 
 on:
   schedule:
-    - cron: "23 3 * * 0"      # Sundays 03:23 UTC
+    - cron: "23 3 * * *"      # every day 03:23 UTC
   workflow_dispatch:
 
 permissions:

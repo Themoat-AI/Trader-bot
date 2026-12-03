@@ -8,14 +8,14 @@ Uses the exact same strategy.decide() and risk rules as the live bot, with
 fees and slippage on every trade.
 """
 import argparse
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 import pandas as pd
 
 from trader import config
-from trader.risk import RiskLimits, RiskState, position_size
-from trader.strategy import Params, decide
+from trader.risk import RiskLimits, RiskState, limits_for, position_size
+from trader.strategy import Params, decide, market_uptrend, params_for
 
 
 @dataclass
@@ -28,11 +28,20 @@ class Result:
     metrics: dict = field(default_factory=dict)
 
 
-def simulate(preds, u, params=Params(), limits=RiskLimits(), start_cash=100_000.0):
+def simulate(preds, u, params=Params(), limits=RiskLimits(), start_cash=100_000.0,
+             use_calibrated_thresholds=True):
     close = preds.pivot(index="timestamp", columns="symbol", values="close").sort_index()
     p_up = preds.pivot(index="timestamp", columns="symbol", values="p_up").reindex(close.index)
     vol = preds.pivot(index="timestamp", columns="symbol", values="vol_24").reindex(close.index)
     last_price = close.ffill()
+    by_time = preds.groupby("timestamp")
+    uptrend = (by_time["mkt_sma_ratio_168"].first().reindex(close.index).map(market_uptrend)
+               if "mkt_sma_ratio_168" in preds else pd.Series(True, index=close.index))
+    # Calibrated thresholds change per walk-forward fold; use them unless told otherwise.
+    use_calibrated = use_calibrated_thresholds and "enter_thr" in preds
+    if use_calibrated:
+        thr = by_time[["enter_thr", "exit_thr"]].first().reindex(close.index)
+    base_params, cache = params, {}
     symbols = list(close.columns)
     cost = u["fee"] + u["slippage"]   # charged on each side of a trade
 
@@ -43,6 +52,12 @@ def simulate(preds, u, params=Params(), limits=RiskLimits(), start_cash=100_000.
 
     for i, t in enumerate(close.index):
         prices = last_price.iloc[i]
+        up = bool(uptrend.iat[i])
+        if use_calibrated:
+            key = (thr.iat[i, 0], thr.iat[i, 1])
+            if key not in cache:
+                cache[key] = replace(base_params, enter_threshold=key[0], exit_threshold=key[1])
+            params = cache[key]
         equity = cash + sum(pos["qty"] * prices[s] for s, pos in positions.items())
         risk.update(equity, t.date())
 
@@ -75,7 +90,7 @@ def simulate(preds, u, params=Params(), limits=RiskLimits(), start_cash=100_000.
             price, p, v = close.iat[i, j], p_up.iat[i, j], vol.iat[i, j]
             if np.isnan(price) or np.isnan(p):
                 continue
-            if decide(p, False, params=params)[0] != "BUY":
+            if decide(p, False, params=params, uptrend=up)[0] != "BUY":
                 break   # sorted by confidence, so nobody after this qualifies either
             allowed, _ = risk.can_open(equity, len(positions))
             if not allowed:
@@ -175,9 +190,10 @@ def print_metrics(m):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--universe", default=config.UNIVERSE)
-    parser.add_argument("--model", default="mlp", choices=["mlp", "logistic"])
-    parser.add_argument("--enter", type=float, default=config.ENTER_THRESHOLD)
-    parser.add_argument("--exit", type=float, default=config.EXIT_THRESHOLD)
+    parser.add_argument("--model", default="ensemble", choices=["ensemble", "mlp", "logistic"])
+    parser.add_argument("--enter", type=float, default=None,
+                        help="fixed buy threshold (default: the model's calibrated one)")
+    parser.add_argument("--exit", type=float, default=None)
     args = parser.parse_args()
 
     u = config.universe(args.universe)
@@ -187,15 +203,22 @@ def main():
     preds = pd.read_csv(path)
     preds["timestamp"] = pd.to_datetime(preds["timestamp"], utc=True)
 
-    params = Params(enter_threshold=args.enter, exit_threshold=args.exit)
-    res = simulate(preds, u, params)
+    fixed = args.enter is not None or config.THRESHOLD_MODE == "fixed"
+    overrides = {k: v for k, v in (("enter_threshold", args.enter), ("exit_threshold", args.exit)) if v is not None}
+    params = params_for(None, u, **overrides)
+    res = simulate(preds, u, params, limits_for(u), use_calibrated_thresholds=not fixed)
     start, end = res.equity.index[0].date(), res.equity.index[-1].date()
+    rule = (f"enter > {params.enter_threshold}, exit < {params.exit_threshold}" if fixed
+            else f"calibrated: top {1 - config.ENTER_QUANTILE:.0%} to buy")
     print(f"Backtest {u['name']} / {args.model}  {start} to {end}  "
-          f"(enter > {args.enter}, exit < {args.exit}, cost {u['fee'] + u['slippage']:.2%}/side)")
+          f"({rule}, cost {u['fee'] + u['slippage']:.2%}/side)")
     print_metrics(res.metrics)
 
     out = config.REPORT_DIR / f"{u['name']}_equity_{args.model}.png"
     plot(res, out, f"{u['name']} — {args.model} (out-of-sample, after costs)")
+    if args.model == "ensemble":   # dashboard shows the chart under the old name
+        plot(res, config.REPORT_DIR / f"{u['name']}_equity_mlp.png",
+             f"{u['name']} — ensemble (out-of-sample, after costs)")
     res.trades.to_csv(config.REPORT_DIR / f"{u['name']}_trades_{args.model}.csv", index=False)
     print(f"Chart: {out}")
 

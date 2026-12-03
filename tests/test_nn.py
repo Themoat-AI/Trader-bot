@@ -51,3 +51,43 @@ def test_standardizer_handles_constant_column():
     X = np.column_stack([np.ones(10), np.arange(10.0)])
     Z = nn.Standardizer().fit(X).transform(X)
     assert np.isfinite(Z).all()
+
+
+def test_gradient_check_with_sample_weights():
+    rng = np.random.default_rng(1)
+    X, y = rng.normal(size=(32, 4)), (rng.random(32) > 0.5).astype(float)
+    w = rng.uniform(0.1, 1.0, 32)
+    model = nn.MLP(4, [5], seed=2)
+    for layer in model.layers:
+        if isinstance(layer, nn.Dense):
+            layer.b[:] = rng.normal(0, 0.1, layer.b.shape)
+    model.loss_and_grads(X, y, 0.0, w)
+    analytic = model.layers[0].dW.copy()
+    eps, (i, j) = 1e-5, (1, 2)
+    W = model.layers[0].W
+    old = W[i, j]
+    W[i, j] = old + eps; plus = model.loss_and_grads(X, y, 0.0, w)
+    W[i, j] = old - eps; minus = model.loss_and_grads(X, y, 0.0, w)
+    W[i, j] = old
+    assert abs((plus - minus) / (2 * eps) - analytic[i, j]) < 1e-7
+
+
+def test_dropout_only_while_training():
+    X = np.random.default_rng(0).normal(size=(50, 3))
+    model = nn.MLP(3, [32], seed=0, dropout=0.5)
+    a, b = model.predict_proba(X), model.predict_proba(X)
+    np.testing.assert_array_equal(a, b)                 # prediction is deterministic
+    model.train_mode(True)
+    assert not np.allclose(model.predict_proba(X), a)   # training randomly drops neurons
+    model.train_mode(False)
+
+
+def test_ensemble_averages_and_roundtrips(tmp_path):
+    X = np.random.default_rng(0).normal(size=(20, 3))
+    members = [nn.MLP(3, [4], seed=s) for s in range(3)]
+    ens = nn.Ensemble(members)
+    np.testing.assert_allclose(ens.predict_proba(X), np.mean([m.predict_proba(X) for m in members], axis=0))
+    scaler = nn.Standardizer().fit(X)
+    nn.save(tmp_path / "e.npz", ens, scaler, {"x": 1})
+    loaded, _, _ = nn.load(tmp_path / "e.npz")
+    np.testing.assert_allclose(loaded.predict_proba(X), ens.predict_proba(X))

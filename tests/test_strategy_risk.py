@@ -41,3 +41,18 @@ def test_drawdown_kill_switch():
     r.update(101_000, "d3")
     assert r.killed
     assert r.can_open(101_000, 0)[1] == "max drawdown kill switch"
+
+
+def test_trend_filter_blocks_new_buys_only():
+    p = Params(enter_threshold=0.6, exit_threshold=0.45, regime_filter=True)
+    assert decide(0.9, False, params=p, uptrend=False) == ("HOLD", "market downtrend")
+    assert decide(0.9, False, params=p, uptrend=True)[0] == "BUY"
+    assert decide(0.9, True, bars_held=1, entry_price=100, price=100, params=p, uptrend=False)[0] == "HOLD"
+
+
+def test_params_use_model_calibration():
+    from trader import config
+    from trader.strategy import params_for
+    p = params_for({"enter_threshold": 0.71, "exit_threshold": 0.42})
+    if config.THRESHOLD_MODE == "quantile":
+        assert (p.enter_threshold, p.exit_threshold) == (0.71, 0.42)

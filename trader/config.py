@@ -31,6 +31,10 @@ UNIVERSES = {
         "fee": 0.0025,                # Alpaca crypto taker fee, per side
         "slippage": 0.0005,
         "bars_per_year": 24 * 365,    # crypto trades every hour of the year
+        # Per-market overrides of the strategy/risk settings below.
+        # Crypto: your settings (hold ~4 days, 2% stop) lost least in the backtest.
+        "strategy": {},
+        "risk": {},
     },
     "stocks": {
         "asset_class": "stock",
@@ -40,6 +44,11 @@ UNIVERSES = {
         "fee": 0.0,                   # Alpaca stock trades are commission-free
         "slippage": 0.0005,
         "bars_per_year": 7 * 252,     # 7 regular-session hourly bars per trading day
+        # Stocks: the shorter-hold rules tested best (+3.2% vs -3.9% with the crypto
+        # settings, which churned through 440 trades holding up to 10 stocks).
+        "strategy": {"enter_threshold": 0.40, "exit_threshold": 0.33, "min_hold_bars": 6,
+                     "max_hold_bars": 48, "stop_loss": 0.05},
+        "risk": {"max_positions": 3},
     },
 }
 UNIVERSE = os.getenv("TRADER_UNIVERSE", "crypto")      # default for command-line tools
@@ -58,6 +67,9 @@ HORIZON_BARS = 24       # predict the return over the next 24 bars (24h for cryp
 # Neural network
 # ---------------------------------------------------------------------------
 HIDDEN_LAYERS = [16, 8]
+ENSEMBLE_SIZE = 5       # train this many networks and average them (steadier predictions)
+DROPOUT = 0.1           # randomly switch off 10% of neurons while training (less memorizing)
+RECENCY_HALF_LIFE_DAYS = 180   # a 6-month-old example counts half as much as today's
 LEARNING_RATE = 1e-3
 L2 = 1e-4
 EPOCHS = 100
@@ -72,10 +84,17 @@ WALK_FORWARD_START = 0.4   # first fold trains on the first 40% of history
 # ---------------------------------------------------------------------------
 # Strategy
 # ---------------------------------------------------------------------------
-# Lowered from 0.60 so the bot trades more often. In the backtest 0.60 lost ~10%
-# and 0.40 lost ~15% (stopped by the drawdown kill switch): more trades, more fees.
-ENTER_THRESHOLD = 0.20 # buy when P(beats fees) is above this
-EXIT_THRESHOLD = 0.50  # sell when it drops below this (gap avoids flip-flopping)
+# "fixed": use ENTER_THRESHOLD / EXIT_THRESHOLD (or a market's override above).
+# "quantile": after each retrain, buy only when a prediction is in the model's top
+# (1 - ENTER_QUANTILE) most confident on held-out data. Adapts per market and per
+# retrain, but did NOT beat fixed thresholds in the Dec 2026 backtests.
+THRESHOLD_MODE = "fixed"
+ENTER_QUANTILE = 0.90
+EXIT_QUANTILE = 0.50
+ENTER_THRESHOLD = 0.20  # only used when THRESHOLD_MODE = "fixed"
+EXIT_THRESHOLD = 0.50
+REGIME_FILTER = False   # True = no new buys while BTC / SPY is below its 1-week average
+                        # (helped in some tests, hurt in others: off until proven)
 MIN_HOLD_BARS = 95      # don't sell a fresh position just because of noise
 MAX_HOLD_BARS = 100      # always exit after this long (2x the horizon)
 

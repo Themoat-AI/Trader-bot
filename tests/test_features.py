@@ -59,3 +59,17 @@ def test_regular_session_keeps_market_hours_only():
     ny_hours = regular_session(df)["timestamp"].dt.tz_convert("America/New_York").dt.hour
     assert sorted(ny_hours.unique()) == list(range(9, 16))
     assert len(regular_session(df)) == 14     # 7 bars x 2 days
+
+
+def test_relative_strength_ranks_symbols_at_same_time(bars):
+    df = make_features(bars, "BTC/USD").dropna(subset=FEATURE_COLUMNS)
+    for _, g in df.groupby("timestamp"):
+        assert set(g["rel_ret_24"].round(6)) <= {0.0, 0.5}     # 2 symbols: ranks 0.5/1.0 minus 0.5
+        assert g.loc[g["ret_24"].idxmax(), "rel_ret_24"] == 0.5
+
+
+def test_recency_weights_halve_each_half_life():
+    from trader.train import recency_weights
+    t = pd.Series(pd.to_datetime(["2025-01-01", "2025-07-01", "2025-12-28"], utc=True))
+    w = recency_weights(t, half_life_days=361)
+    assert np.isclose(w[0], 0.5) and np.isclose(w[2], 1.0)

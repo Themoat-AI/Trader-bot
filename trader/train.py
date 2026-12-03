@@ -10,6 +10,7 @@
 3. A final model is trained on all history and saved for the live bot.
 """
 import argparse
+from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
@@ -45,9 +46,35 @@ def log_loss(y, p):
     return -np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))
 
 
-def fit(train_df, hidden, seed=config.SEED, verbose=False):
-    """Fit scaler + network. The last 15% of the training period is held out
-    for early stopping."""
+@dataclass
+class Recipe:
+    """How to build a model. Walk-forward compares recipes side by side."""
+    hidden: list = field(default_factory=lambda: list(config.HIDDEN_LAYERS))
+    ensemble: int = config.ENSEMBLE_SIZE
+    dropout: float = config.DROPOUT
+    half_life_days: float = config.RECENCY_HALF_LIFE_DAYS
+
+
+RECIPES = {
+    "logistic": Recipe(hidden=[], ensemble=1, dropout=0.0, half_life_days=0),   # day-one model
+    "mlp": Recipe(ensemble=1, dropout=0.0, half_life_days=0),                   # single network
+    "ensemble": Recipe(),                                                       # the current recipe
+}
+
+
+def recency_weights(timestamps, half_life_days):
+    """Newer examples count more: weight halves every `half_life_days`."""
+    if not half_life_days:
+        return None
+    age_days = (timestamps.max() - timestamps).dt.total_seconds().to_numpy() / 86400
+    return 0.5 ** (age_days / half_life_days)
+
+
+def fit(train_df, recipe=None, seed=config.SEED, verbose=False):
+    """Fit scaler + network(s). The last 15% of the training period is held out
+    for early stopping and for calibrating the buy/sell thresholds.
+    Returns (model, scaler, calibration)."""
+    recipe = recipe or Recipe()
     times = np.sort(train_df["timestamp"].unique())
     cut = times[int(len(times) * 0.85)]
     fit_part = train_df[train_df["timestamp"] < cut]
@@ -56,15 +83,29 @@ def fit(train_df, hidden, seed=config.SEED, verbose=False):
     scaler = nn.Standardizer().fit(fit_part[FEATURE_COLUMNS].to_numpy())
     X, y = scaler.transform(fit_part[FEATURE_COLUMNS].to_numpy()), fit_part["target"].to_numpy()
     Xv, yv = scaler.transform(val_part[FEATURE_COLUMNS].to_numpy()), val_part["target"].to_numpy()
+    w = recency_weights(fit_part["timestamp"], recipe.half_life_days)
 
-    model = nn.MLP(len(FEATURE_COLUMNS), hidden, seed=seed)
-    nn.train(model, X, y, Xv, yv, epochs=config.EPOCHS, batch_size=config.BATCH_SIZE,
-             lr=config.LEARNING_RATE, l2=config.L2, patience=config.PATIENCE, seed=seed,
-             verbose=verbose)
-    return model, scaler
+    members = []
+    for k in range(recipe.ensemble):
+        m = nn.MLP(len(FEATURE_COLUMNS), recipe.hidden, seed=seed + k, dropout=recipe.dropout)
+        nn.train(m, X, y, Xv, yv, epochs=config.EPOCHS, batch_size=config.BATCH_SIZE,
+                 lr=config.LEARNING_RATE, l2=config.L2, patience=config.PATIENCE, seed=seed + k,
+                 verbose=verbose, sample_weight=w)
+        members.append(m)
+    model = members[0] if len(members) == 1 else nn.Ensemble(members)
+    return model, scaler, calibrate(model.predict_proba(Xv))
 
 
-def walk_forward(df, hidden, folds=config.WALK_FORWARD_FOLDS, start=config.WALK_FORWARD_START,
+def calibrate(val_probs):
+    """Turn 'buy when in the model's top X% most confident' into concrete
+    thresholds, using predictions on held-out validation data."""
+    return {
+        "enter_threshold": float(np.quantile(val_probs, config.ENTER_QUANTILE)),
+        "exit_threshold": float(np.quantile(val_probs, config.EXIT_QUANTILE)),
+    }
+
+
+def walk_forward(df, recipe, folds=config.WALK_FORWARD_FOLDS, start=config.WALK_FORWARD_START,
                  horizon=config.HORIZON_BARS):
     """Returns (out-of-sample predictions, per-fold metrics)."""
     times = np.sort(df["timestamp"].unique())
@@ -78,8 +119,9 @@ def walk_forward(df, hidden, folds=config.WALK_FORWARD_FOLDS, start=config.WALK_
         train_df = df[(df["timestamp"] < train_end) & df["target"].notna()]
         test_df = df[df["timestamp"].isin(test_times)].copy()
 
-        model, scaler = fit(train_df, hidden)
+        model, scaler, calib = fit(train_df, recipe)
         test_df["p_up"] = model.predict_proba(scaler.transform(test_df[FEATURE_COLUMNS].to_numpy()))
+        test_df["enter_thr"], test_df["exit_thr"] = calib["enter_threshold"], calib["exit_threshold"]
         test_df["fold"] = k
         preds.append(test_df)
 
@@ -104,6 +146,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--universe", default=config.UNIVERSE)
     parser.add_argument("--skip-walk-forward", action="store_true")
+    parser.add_argument("--recipes", default="logistic,ensemble",
+                        help=f"comma-separated, from {list(RECIPES)}")
     args = parser.parse_args()
 
     u = config.universe(args.universe)
@@ -117,23 +161,27 @@ def main():
 
     if not args.skip_walk_forward:
         pd.set_option("display.width", 140)
-        for name, hidden in [("logistic", []), ("mlp", config.HIDDEN_LAYERS)]:
-            preds, metrics = walk_forward(df, hidden)
-            preds[["timestamp", "symbol", "close", "vol_24", "future_ret", "target", "p_up", "fold"]] \
+        for name in args.recipes.split(","):
+            recipe = RECIPES[name]
+            preds, metrics = walk_forward(df, recipe)
+            preds[["timestamp", "symbol", "close", "vol_24", "mkt_sma_ratio_168", "future_ret", "target",
+                   "p_up", "enter_thr", "exit_thr", "fold"]] \
                 .to_csv(config.REPORT_DIR / f"{u['name']}_oos_{name}.csv", index=False)
-            print(f"\nWalk-forward: {name} {hidden}")
+            print(f"\nWalk-forward: {name} {recipe}")
             print(metrics.round(4).to_string(index=False))
             print(f"Mean AUC {metrics['auc'].mean():.4f}  (0.5 = coin flip)   "
                   f"log-loss {metrics['logloss'].mean():.4f} vs base {metrics['logloss_base'].mean():.4f}")
 
     print("\nTraining final model on all history...")
-    model, scaler = fit(df[df["target"].notna()], config.HIDDEN_LAYERS)
+    model, scaler, calib = fit(df[df["target"].notna()], RECIPES["ensemble"])
     path = config.MODEL_DIR / f"{u['name']}.npz"
     nn.save(path, model, scaler, {
         "universe": u["name"], "features": FEATURE_COLUMNS, "horizon": config.HORIZON_BARS,
-        "hidden": config.HIDDEN_LAYERS, "trained_until": str(df["timestamp"].max()),
+        "hidden": config.HIDDEN_LAYERS, "ensemble": config.ENSEMBLE_SIZE,
+        "trained_until": str(df["timestamp"].max()), **calib,
     })
-    print(f"Saved {path}")
+    print(f"Saved {path}  (buy above {calib['enter_threshold']:.3f}, "
+          f"sell below {calib['exit_threshold']:.3f})")
 
 
 if __name__ == "__main__":

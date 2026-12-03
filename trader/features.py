@@ -7,12 +7,14 @@ import numpy as np
 import pandas as pd
 
 FEATURE_COLUMNS = [
-    "ret_1", "ret_6", "ret_24",
+    "ret_1", "ret_6", "ret_24", "ret_72", "ret_168",
     "sma_ratio_24", "sma_ratio_168",
+    "range_pos_168",
     "vol_24", "vol_ratio",
     "rsi_14", "volume_z",
+    "rel_ret_24", "rel_ret_168",
     "hour_sin", "hour_cos",
-    "mkt_ret_24", "mkt_sma_ratio_168",
+    "mkt_ret_24", "mkt_sma_ratio_168", "mkt_vol_24",
 ]
 
 
@@ -51,8 +53,12 @@ def _symbol_features(g):
     f["ret_1"] = c.pct_change()
     f["ret_6"] = c.pct_change(6)
     f["ret_24"] = c.pct_change(24)
+    f["ret_72"] = c.pct_change(72)                            # 3-day momentum
+    f["ret_168"] = c.pct_change(168)                          # 1-week momentum
     f["sma_ratio_24"] = c / c.rolling(24).mean() - 1
     f["sma_ratio_168"] = c / c.rolling(168).mean() - 1        # 168 hours = 1 week
+    hi, lo = c.rolling(168).max(), c.rolling(168).min()
+    f["range_pos_168"] = (c - lo) / (hi - lo).replace(0, np.nan) - 0.5   # -0.5 = weekly low, +0.5 = high
     f["vol_24"] = log_ret.rolling(24).std()
     f["vol_ratio"] = f["vol_24"] / log_ret.rolling(168).std()
     f["rsi_14"] = rsi(c) / 100 - 0.5                           # scale to -0.5..0.5
@@ -72,14 +78,22 @@ def make_features(bars, market_symbol):
     parts = [_symbol_features(g) for _, g in df.groupby("symbol", sort=False)]
     df = df.join(pd.concat(parts))
 
+    # Relative strength: how this symbol's return ranks against the others at the
+    # SAME moment (-0.5 = worst, +0.5 = best). Only uses data from that timestamp.
+    for col in ("ret_24", "ret_168"):
+        df[f"rel_{col}"] = df.groupby("timestamp")[col].rank(pct=True) - 0.5
+        alone = df.groupby("timestamp")[col].transform("count") < 2
+        df.loc[alone, f"rel_{col}"] = 0.0
+
     hour = df["timestamp"].dt.hour
     df["hour_sin"] = np.sin(2 * np.pi * hour / 24)
     df["hour_cos"] = np.cos(2 * np.pi * hour / 24)
 
-    market = df.loc[df["symbol"] == market_symbol, ["timestamp", "ret_24", "sma_ratio_168"]]
+    market = df.loc[df["symbol"] == market_symbol, ["timestamp", "ret_24", "sma_ratio_168", "vol_24"]]
     if market.empty:
         raise ValueError(f"Market symbol {market_symbol} missing from bars")
-    market = market.rename(columns={"ret_24": "mkt_ret_24", "sma_ratio_168": "mkt_sma_ratio_168"})
+    market = market.rename(columns={"ret_24": "mkt_ret_24", "sma_ratio_168": "mkt_sma_ratio_168",
+                                    "vol_24": "mkt_vol_24"})
     df = df.merge(market, on="timestamp", how="left")
 
     df[FEATURE_COLUMNS] = df[FEATURE_COLUMNS].replace([np.inf, -np.inf], np.nan)
