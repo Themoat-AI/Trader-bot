@@ -95,6 +95,20 @@ class AlpacaBroker:
         order = self.client.close_position(broker_symbol(symbol))
         return str(getattr(order, "id", "closed"))
 
+    def quote(self, symbol):
+        """Current (bid, ask). Crypto only; returns None for stocks or on error."""
+        if self.u["asset_class"] != "crypto":
+            return None
+        try:
+            from alpaca.data.historical import CryptoHistoricalDataClient
+            from alpaca.data.requests import CryptoLatestQuoteRequest
+
+            client = CryptoHistoricalDataClient(config.ALPACA_API_KEY, config.ALPACA_SECRET_KEY)
+            q = client.get_crypto_latest_quote(CryptoLatestQuoteRequest(symbol_or_symbols=symbol))[symbol]
+            return float(q.bid_price), float(q.ask_price)
+        except Exception:
+            return None
+
     def cancel_open_orders(self):
         """Cancel this market's orders that are still waiting (unfilled limit orders
         from the previous cycle). Returns the symbols whose orders were cancelled."""

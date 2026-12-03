@@ -48,6 +48,15 @@ def bars_since(bars, symbol, entry_time):
     return int(((bars["symbol"] == symbol) & (bars["timestamp"] > t)).sum())
 
 
+def limit_price(broker, symbol, side, fallback):
+    """Join the order book: buy at the best bid, sell at the best ask (maker fee).
+    Falls back to the last bar's close if no quote is available."""
+    q = broker.quote(symbol) if hasattr(broker, "quote") else None
+    if not q or not all(q):
+        return fallback
+    return q[0] if side == "buy" else q[1]
+
+
 def run_cycle(u, model, scaler, broker, journal, risk, params=Params(), limits=RiskLimits(),
               fetch=fetch_bars, now=None):
     """One full decision cycle. Returns a list of (symbol, action, reason)."""
@@ -95,7 +104,8 @@ def run_cycle(u, model, scaler, broker, journal, risk, params=Params(), limits=R
         if action == "SELL":
             urgent = reason in ("stop loss", "max drawdown kill switch")
             if use_limit and not urgent:
-                order_id = broker.sell(symbol, limit_price=price, qty=pos["qty"])
+                order_id = broker.sell(symbol, limit_price=limit_price(broker, symbol, "sell", price),
+                                       qty=pos["qty"])
             else:
                 order_id = broker.sell(symbol)
             journal.order(symbol, "sell", pos["market_value"], price, order_id,
@@ -121,7 +131,8 @@ def run_cycle(u, model, scaler, broker, journal, risk, params=Params(), limits=R
             elif dollars < 10:
                 action, reason = "HOLD", "position too small"
             else:
-                order_id = broker.buy(symbol, dollars, limit_price=price if use_limit else None)
+                order_id = broker.buy(symbol, dollars,
+                                      limit_price=limit_price(broker, symbol, "buy", price) if use_limit else None)
                 journal.order(symbol, "buy", dollars, price, order_id,
                               f"{reason} (limit)" if use_limit else reason, broker.dry_run)
                 if not broker.dry_run:

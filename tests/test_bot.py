@@ -109,3 +109,12 @@ def test_stop_loss_sells_at_market_even_in_limit_market(tmp_path):
     run_cycle(lu, ConstModel(0.9), Identity(), broker, Journal(tmp_path / "j.db", "test"), RiskState(),
               fetch=fetch, now=NOW)
     assert broker.sold == ["BTC/USD"] and broker.sell_limits == [None]
+
+
+def test_limit_prices_join_the_order_book(tmp_path):
+    lu = {**U, "order_type": "limit"}
+    broker = FakeBroker()
+    broker.quote = lambda symbol: (99.0, 101.0)
+    run_cycle(lu, ConstModel(0.9), Identity(), broker, Journal(tmp_path / "j.db", "test"), RiskState(),
+              fetch=fetch, now=NOW)
+    assert set(broker.buy_limits) == {99.0}                # buy at the bid
