@@ -1,0 +1,40 @@
+# Saves the downloaded price history to the `data-cache` branch (gzipped CSVs),
+# so models can be researched offline: Actions -> Export data -> Run workflow.
+name: Export data
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+      ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+      TRADER_STATE_DIR: ${{ github.workspace }}/export
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-bot.txt
+      - run: pip install -r requirements-bot.txt
+      - name: Download
+        run: |
+          for u in crypto stocks; do python -m trader.data --universe "$u"; done
+          gzip -9 export/data/*.csv
+      - name: Push to data-cache branch
+        run: |
+          git config user.name "trader-bot"
+          git config user.email "trader-bot@users.noreply.github.com"
+          git worktree add --orphan -b data-cache cache
+          cp export/data/*.csv.gz cache/
+          cd cache
+          git add -f *.csv.gz
+          git commit -q -m "Price history $(date -u +%Y-%m-%d)"
+          git push -f origin HEAD:data-cache

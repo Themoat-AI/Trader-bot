@@ -30,7 +30,7 @@ def test_profits_when_price_rises_and_model_is_in():
 
 def test_no_trades_without_signal():
     df = preds(np.linspace(100, 50, 30), [0.3] * 30)
-    res = simulate(df, U)
+    res = simulate(df, U, Params(enter_threshold=0.6, exit_threshold=0.45))
     assert res.trades.empty and res.equity.iloc[-1] == 100_000
     assert res.metrics["buy_hold_total_return"] == pytest.approx(-0.5)
 
