@@ -1837,3 +1837,18 @@ alpaca.common.exceptions.APIError: {"code":40310000,"existing_order_id":"2963cbc
 2026-12-03 07:02:04,217 INFO BTC/USD  p_up 0.423              HOLD (blocked: daily loss limit)
 2026-12-03 07:02:04,756 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-11-27 18:00:00+00:00
 2026-12-03 07:02:04,800 INFO Market closed, skipping.
+2026-12-03 11:51:54,683 INFO Bot started: universe=crypto symbols=['BTC/USD', 'ETH/USD', 'SOL/USD', 'LTC/USD', 'LINK/USD', 'AVAX/USD', 'DOGE/USD', 'BCH/USD', 'UNI/USD', 'AAVE/USD', 'DOT/USD'] dry_run=False model trained until 2026-11-29 11:00:00+00:00
+2026-12-03 11:51:56,718 INFO ETH/USD  p_up 0.582 held   8 bars  SELL (stop loss)
+2026-12-03 11:51:56,730 INFO SOL/USD  p_up 0.655              BUY (model confident)
+2026-12-03 11:51:56,742 INFO AVAX/USD p_up 0.602              BUY (model confident)
+2026-12-03 11:51:56,753 INFO AAVE/USD p_up 0.601              BUY (model confident)
+2026-12-03 11:51:56,754 INFO LTC/USD  p_up 0.601              HOLD (blocked: max positions)
+2026-12-03 11:51:56,755 INFO UNI/USD  p_up 0.584              HOLD (blocked: max positions)
+2026-12-03 11:51:56,756 INFO BCH/USD  p_up 0.583              HOLD (blocked: max positions)
+2026-12-03 11:51:56,757 INFO ETH/USD  p_up 0.582              HOLD (blocked: max positions)
+2026-12-03 11:51:56,758 INFO LINK/USD p_up 0.571              HOLD (blocked: max positions)
+2026-12-03 11:51:56,759 INFO DOT/USD  p_up 0.557              HOLD (blocked: max positions)
+2026-12-03 11:51:56,760 INFO DOGE/USD p_up 0.556              HOLD (blocked: max positions)
+2026-12-03 11:51:56,761 INFO BTC/USD  p_up 0.542              HOLD (blocked: max positions)
+2026-12-03 11:51:57,231 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-11-27 18:00:00+00:00
+2026-12-03 11:51:57,255 INFO Market closed, skipping.
