@@ -41,3 +41,45 @@ def test_stop_loss_limits_loss():
     res = simulate(df, U, Params(stop_loss=0.05), RiskLimits(position_pct=0.10))
     assert res.trades.iloc[0]["reason"] == "stop loss"
     assert res.trades.iloc[0]["exit_price"] == 90
+
+
+def test_shuffle_keeps_scores_per_timestamp():
+    from trader.backtest import shuffle_within_time
+    t = pd.date_range("2025-01-01", periods=50, freq="1h", tz="UTC")
+    df = pd.concat([pd.DataFrame({"timestamp": t, "symbol": s, "p_up": np.arange(50) + k * 100.0})
+                    for k, s in enumerate("ABC")], ignore_index=True)
+    sh = shuffle_within_time(df, seed=1)
+    for ts, g in sh.groupby("timestamp"):
+        assert sorted(g["p_up"]) == sorted(df[df["timestamp"] == ts]["p_up"])   # same scores, same time
+    assert (sh["p_up"] != df["p_up"]).any()                                    # but moved between symbols
+
+
+LIMIT_U = {"fee": 0.0025, "slippage": 0.0005, "order_type": "limit", "maker_fee": 0.0015, "bars_per_year": 8760}
+
+
+def preds_hl(close, low, high, p):
+    df = preds(np.asarray(close, float), p)
+    df["low"], df["high"] = low, high
+    return df
+
+
+def test_limit_buy_fills_only_if_price_comes_back():
+    # placed at 100 on bar 0; bar 1 never trades at or below 100 -> no fill
+    df = preds_hl([100, 102, 103], [99, 101, 102], [101, 103, 104], [0.9, 0.1, 0.1])
+    res = simulate(df, LIMIT_U, Params(min_hold_bars=1), RiskLimits(position_pct=0.10))
+    assert res.trades.empty and res.metrics["unfilled_orders"] == 1
+    assert res.equity.iloc[-1] == 100_000
+
+
+def test_limit_round_trip_pays_maker_fee():
+    # buy fills on bar 1 (low touches 100); limit sell placed bar 2 at 100 fills on bar 3
+    df = preds_hl([100, 100, 100, 100, 100], [99] * 5, [101] * 5, [0.9, 0.9, 0.1, 0.1, 0.1])
+    res = simulate(df, LIMIT_U, Params(min_hold_bars=1), RiskLimits(position_pct=0.10))
+    assert len(res.trades) == 1
+    assert res.equity.iloc[-1] == pytest.approx(100_000 - 15 - 9_985 * 0.0015, rel=1e-9)
+
+
+def test_stop_loss_uses_market_order_even_in_limit_mode():
+    df = preds_hl([100, 100, 90, 90], [99, 99, 89, 89], [101, 101, 91, 91], [0.9] * 4)
+    res = simulate(df, LIMIT_U, Params(stop_loss=0.05), RiskLimits(position_pct=0.10))
+    assert res.trades.iloc[0]["reason"] == "stop loss" and res.trades.iloc[0]["exit_price"] == 90

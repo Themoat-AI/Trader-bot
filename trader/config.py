@@ -28,8 +28,12 @@ UNIVERSES = {
         "symbols": ["BTC/USD", "ETH/USD", "SOL/USD", "LTC/USD", "LINK/USD", "AVAX/USD",
                     "DOGE/USD", "BCH/USD", "UNI/USD", "AAVE/USD", "DOT/USD"],
         "market_symbol": "BTC/USD",   # "the whole market" feature for every coin
-        "fee": 0.0025,                # Alpaca crypto taker fee, per side
+        "fee": 0.0025,                # Alpaca crypto taker fee (market orders), per side
         "slippage": 0.0005,
+        # Limit orders rest on the order book and pay the cheaper maker fee, but may
+        # not fill. Stop losses and the kill switch always use market orders.
+        "order_type": "limit",
+        "maker_fee": 0.0015,
         "bars_per_year": 24 * 365,    # crypto trades every hour of the year
         # Per-market overrides of the strategy/risk settings below.
         # Crypto: your settings (hold ~4 days, 2% stop) lost least in the backtest.
@@ -43,6 +47,7 @@ UNIVERSES = {
         "market_symbol": "SPY",       # SPY = the S&P 500, i.e. the market
         "fee": 0.0,                   # Alpaca stock trades are commission-free
         "slippage": 0.0005,
+        "order_type": "market",
         "bars_per_year": 7 * 252,     # 7 regular-session hourly bars per trading day
         # Stocks: the shorter-hold rules tested best (+3.2% vs -3.9% with the crypto
         # settings, which churned through 440 trades holding up to 10 stocks).
@@ -124,4 +129,7 @@ def universe(name=None):
 
 
 def round_trip_cost(u):
+    """Cost of buying and later selling, as a fraction of the position."""
+    if u.get("order_type") == "limit":
+        return 2 * u["maker_fee"]
     return 2 * (u["fee"] + u["slippage"])

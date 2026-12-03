@@ -57,6 +57,10 @@ class Journal:
         self.db.execute("DELETE FROM entries WHERE universe=? AND symbol=?", (self.universe, symbol))
         self.db.commit()
 
+    def entry_symbols(self):
+        rows = self.db.execute("SELECT symbol FROM entries WHERE universe=?", (self.universe,)).fetchall()
+        return [r[0] for r in rows]
+
     def entry_time(self, symbol):
         row = self.db.execute("SELECT entry_time FROM entries WHERE universe=? AND symbol=?",
                               (self.universe, symbol)).fetchone()

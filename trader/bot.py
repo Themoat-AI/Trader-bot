@@ -55,8 +55,18 @@ def run_cycle(u, model, scaler, broker, journal, risk, params=Params(), limits=R
         log.info("Market closed, skipping.")
         return []
 
+    # Limit orders from last cycle that never filled are cancelled; we decide afresh.
+    cancelled = broker.cancel_open_orders() if hasattr(broker, "cancel_open_orders") else []
+    if cancelled:
+        log.info("Cancelled unfilled orders: %s", cancelled)
+    use_limit = u.get("order_type") == "limit"
+
     acct = broker.account()
     positions = broker.positions()
+    if not broker.dry_run:
+        for symbol in journal.entry_symbols():    # forget entries for positions that are gone
+            if symbol not in positions:
+                journal.clear_entry(symbol)
     # Alpaca's last_equity = equity at the previous close: our "start of day".
     today = (now or datetime.now(timezone.utc)).date()
     if risk.day != today:
@@ -83,10 +93,14 @@ def run_cycle(u, model, scaler, broker, journal, risk, params=Params(), limits=R
             action, reason = "SELL", "max drawdown kill switch"
         journal.decision(symbol, latest.at[symbol, "timestamp"], price, p, True, action, reason, broker.dry_run)
         if action == "SELL":
-            order_id = broker.sell(symbol)
-            journal.order(symbol, "sell", pos["market_value"], price, order_id, reason, broker.dry_run)
+            urgent = reason in ("stop loss", "max drawdown kill switch")
+            if use_limit and not urgent:
+                order_id = broker.sell(symbol, limit_price=price, qty=pos["qty"])
+            else:
+                order_id = broker.sell(symbol)
+            journal.order(symbol, "sell", pos["market_value"], price, order_id,
+                          reason if not use_limit or urgent else f"{reason} (limit)", broker.dry_run)
             if not broker.dry_run:
-                journal.clear_entry(symbol)
                 del positions[symbol]
         actions.append((symbol, action, reason))
         log.info("%-8s p_up %.3f held %3d bars  %s (%s)", symbol, p, held, action, reason)
@@ -107,8 +121,9 @@ def run_cycle(u, model, scaler, broker, journal, risk, params=Params(), limits=R
             elif dollars < 10:
                 action, reason = "HOLD", "position too small"
             else:
-                order_id = broker.buy(symbol, dollars)
-                journal.order(symbol, "buy", dollars, price, order_id, reason, broker.dry_run)
+                order_id = broker.buy(symbol, dollars, limit_price=price if use_limit else None)
+                journal.order(symbol, "buy", dollars, price, order_id,
+                              f"{reason} (limit)" if use_limit else reason, broker.dry_run)
                 if not broker.dry_run:
                     journal.set_entry(symbol, latest.at[symbol, "timestamp"])
                 open_count += 1

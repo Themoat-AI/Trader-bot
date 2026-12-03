@@ -31,6 +31,9 @@ class Result:
 def simulate(preds, u, params=Params(), limits=RiskLimits(), start_cash=100_000.0,
              use_calibrated_thresholds=True):
     close = preds.pivot(index="timestamp", columns="symbol", values="close").sort_index()
+    # Bar highs/lows decide whether a limit order would have filled (close if unavailable).
+    low = (preds.pivot(index="timestamp", columns="symbol", values="low") if "low" in preds else close).reindex(close.index)
+    high = (preds.pivot(index="timestamp", columns="symbol", values="high") if "high" in preds else close).reindex(close.index)
     p_up = preds.pivot(index="timestamp", columns="symbol", values="p_up").reindex(close.index)
     vol = preds.pivot(index="timestamp", columns="symbol", values="vol_24").reindex(close.index)
     last_price = close.ffill()
@@ -43,10 +46,26 @@ def simulate(preds, u, params=Params(), limits=RiskLimits(), start_cash=100_000.
         thr = by_time[["enter_thr", "exit_thr"]].first().reindex(close.index)
     base_params, cache = params, {}
     symbols = list(close.columns)
-    cost = u["fee"] + u["slippage"]   # charged on each side of a trade
+    market_cost = u["fee"] + u["slippage"]   # charged on each side of a market order
+    limit_orders = u.get("order_type") == "limit"
+    maker = u.get("maker_fee", market_cost)
 
     cash, fees = start_cash, 0.0
     positions = {}   # symbol -> dict(qty, entry_price, basis, bars_held, entry_time)
+    pending = {}     # symbol -> limit order placed last bar: dict(side, price, dollars, reason, time)
+    unfilled = 0
+
+    def close_position(s, price, fee_rate, reason, t):
+        nonlocal cash, fees
+        pos = positions.pop(s)
+        gross = pos["qty"] * price
+        fee = gross * fee_rate
+        cash += gross - fee
+        fees += fee
+        trades.append({"symbol": s, "entry_time": pos["entry_time"], "exit_time": t,
+                       "bars_held": pos["bars_held"], "entry_price": pos["entry_price"],
+                       "exit_price": price, "pnl": gross - fee - pos["basis"],
+                       "return": (gross - fee) / pos["basis"] - 1, "reason": reason})
     risk = RiskState(limits)
     equity_curve, exposure, trades = [], [], []
 
@@ -58,7 +77,29 @@ def simulate(preds, u, params=Params(), limits=RiskLimits(), start_cash=100_000.
             if key not in cache:
                 cache[key] = replace(base_params, enter_threshold=key[0], exit_threshold=key[1])
             params = cache[key]
-        equity = cash + sum(pos["qty"] * prices[s] for s, pos in positions.items())
+        # --- limit orders placed last bar: filled if this bar traded through the price ---
+        for s, order in list(pending.items()):
+            j = symbols.index(s)
+            del pending[s]
+            if order["side"] == "buy":
+                cash += order["dollars"]                       # release the reserved cash
+                if low.iat[i, j] <= order["price"]:
+                    fee = order["dollars"] * maker
+                    positions[s] = {"qty": (order["dollars"] - fee) / order["price"],
+                                    "entry_price": order["price"], "basis": order["dollars"],
+                                    "bars_held": 0, "entry_time": t}
+                    cash -= order["dollars"]
+                    fees += fee
+                else:
+                    unfilled += 1
+            elif s in positions:
+                if high.iat[i, j] >= order["price"]:
+                    close_position(s, order["price"], maker, order["reason"], t)
+                else:
+                    unfilled += 1                              # still held; decided again below
+
+        reserved = sum(o["dollars"] for o in pending.values())
+        equity = cash + reserved + sum(pos["qty"] * prices[s] for s, pos in positions.items())
         risk.update(equity, t.date())
 
         # --- exits first, so freed cash can be reused this hour ---
@@ -72,18 +113,14 @@ def simulate(preds, u, params=Params(), limits=RiskLimits(), start_cash=100_000.
             if risk.killed:
                 action, reason = "SELL", "max drawdown kill switch"
             if action == "SELL":
-                gross = pos["qty"] * price
-                fee = gross * cost
-                cash += gross - fee
-                fees += fee
-                trades.append({"symbol": s, "entry_time": pos["entry_time"], "exit_time": t,
-                               "bars_held": pos["bars_held"], "entry_price": pos["entry_price"],
-                               "exit_price": price, "pnl": gross - fee - pos["basis"],
-                               "return": (gross - fee) / pos["basis"] - 1, "reason": reason})
-                del positions[s]
+                urgent = reason in ("stop loss", "max drawdown kill switch")
+                if limit_orders and not urgent:
+                    pending[s] = {"side": "sell", "price": price, "dollars": 0.0, "reason": reason, "time": t}
+                else:
+                    close_position(s, price, market_cost, reason, t)
 
         # --- entries: most confident symbols first ---
-        candidates = sorted((s for s in symbols if s not in positions),
+        candidates = sorted((s for s in symbols if s not in positions and s not in pending),
                             key=lambda s: -np.nan_to_num(p_up.iat[i, symbols.index(s)], nan=-1))
         for s in candidates:
             j = symbols.index(s)
@@ -92,27 +129,51 @@ def simulate(preds, u, params=Params(), limits=RiskLimits(), start_cash=100_000.
                 continue
             if decide(p, False, params=params, uptrend=up)[0] != "BUY":
                 break   # sorted by confidence, so nobody after this qualifies either
-            allowed, _ = risk.can_open(equity, len(positions))
+            open_buys = sum(o["side"] == "buy" for o in pending.values())
+            allowed, _ = risk.can_open(equity, len(positions) + open_buys)
             if not allowed:
                 break
             dollars = position_size(equity, cash, v, limits)
             if dollars < 10:
                 continue
-            fee = dollars * cost
+            if limit_orders:
+                pending[s] = {"side": "buy", "price": price, "dollars": dollars, "reason": "", "time": t}
+                cash -= dollars                                # reserved until filled or cancelled
+                continue
+            fee = dollars * market_cost
             positions[s] = {"qty": (dollars - fee) / price, "entry_price": price, "basis": dollars,
                             "bars_held": 0, "entry_time": t}
             cash -= dollars
             fees += fee
 
-        equity_curve.append(cash + sum(pos["qty"] * prices[s] for s, pos in positions.items()))
-        exposure.append(sum(pos["qty"] * prices[s] for s, pos in positions.items()) / equity_curve[-1])
+        held_value = sum(pos["qty"] * prices[s] for s, pos in positions.items())
+        reserved = sum(o["dollars"] for o in pending.values())
+        equity_curve.append(cash + reserved + held_value)
+        exposure.append(held_value / equity_curve[-1])
 
     equity = pd.Series(equity_curve, index=close.index, name="strategy")
     growth = last_price.bfill() / last_price.bfill().iloc[0]
     benchmark = (growth.mean(axis=1) * start_cash).rename("buy_and_hold")
     result = Result(equity, benchmark, pd.DataFrame(trades), pd.Series(exposure, index=close.index), fees)
     result.metrics = metrics(result, u["bars_per_year"])
+    result.metrics["unfilled_orders"] = unfilled
     return result
+
+
+def shuffle_within_time(preds, seed):
+    """Random-picks control: at every timestamp, hand the model's scores to the
+    symbols in random order. Same number of trades, same timing, same rules —
+    only the CHOICE of symbol is random. If the AI can't beat this, it's luck."""
+    rng = np.random.default_rng(seed)
+    out = preds.copy()
+    out["p_up"] = out.groupby("timestamp")["p_up"].transform(lambda s: rng.permutation(s.to_numpy()))
+    return out
+
+
+def random_control(preds, u, params, limits, seeds=5, **kw):
+    """Total returns of the same strategy fed shuffled predictions."""
+    return [simulate(shuffle_within_time(preds, s), u, params, limits, **kw)
+            .metrics["strategy_total_return"] for s in range(seeds)]
 
 
 def curve_stats(equity, bars_per_year):
@@ -173,8 +234,8 @@ def print_metrics(m):
         rows.append((k, fmt(a), fmt(b)))
     for k, a, b in rows:
         print(f"  {k:<16}{a:>10}{b:>12}")
-    for k in ("trades", "win_rate", "avg_trade_return", "avg_bars_held", "time_in_market",
-              "avg_exposure", "fees_paid"):
+    for k in ("trades", "unfilled_orders", "win_rate", "avg_trade_return", "avg_bars_held",
+              "time_in_market", "avg_exposure", "fees_paid"):
         v = m[k]
         if isinstance(v, float) and np.isnan(v):
             s = "n/a"
@@ -194,6 +255,7 @@ def main():
     parser.add_argument("--enter", type=float, default=None,
                         help="fixed buy threshold (default: the model's calibrated one)")
     parser.add_argument("--exit", type=float, default=None)
+    parser.add_argument("--no-random", action="store_true", help="skip the random-picks comparison")
     args = parser.parse_args()
 
     u = config.universe(args.universe)
@@ -211,8 +273,13 @@ def main():
     rule = (f"enter > {params.enter_threshold}, exit < {params.exit_threshold}" if fixed
             else f"calibrated: top {1 - config.ENTER_QUANTILE:.0%} to buy")
     print(f"Backtest {u['name']} / {args.model}  {start} to {end}  "
-          f"({rule}, cost {u['fee'] + u['slippage']:.2%}/side)")
+          f"({rule}, {u.get('order_type', 'market')} orders, round trip {config.round_trip_cost(u):.2%})")
     print_metrics(res.metrics)
+    if not args.no_random:
+        rand = random_control(preds, u, params, limits_for(u), use_calibrated_thresholds=not fixed)
+        beats = sum(res.metrics["strategy_total_return"] > r for r in rand)
+        print(f"  random picks    median {np.median(rand):+.2%}  (range {min(rand):+.2%} to {max(rand):+.2%})")
+        print(f"  AI vs random    beats {beats} of {len(rand)} random runs")
 
     out = config.REPORT_DIR / f"{u['name']}_equity_{args.model}.png"
     plot(res, out, f"{u['name']} — {args.model} (out-of-sample, after costs)")

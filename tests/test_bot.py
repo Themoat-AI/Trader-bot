@@ -18,6 +18,7 @@ class FakeBroker:
     def __init__(self, positions=None):
         self.pos = positions or {}
         self.bought, self.sold = [], []
+        self.buy_limits, self.sell_limits, self.cancel_calls = [], [], 0
 
     def market_open(self):
         return True
@@ -28,13 +29,19 @@ class FakeBroker:
     def positions(self):
         return dict(self.pos)
 
-    def buy(self, symbol, dollars):
+    def buy(self, symbol, dollars, limit_price=None):
         self.bought.append((symbol, dollars))
+        self.buy_limits.append(limit_price)
         return "id-buy"
 
-    def sell(self, symbol):
+    def sell(self, symbol, limit_price=None, qty=None):
         self.sold.append(symbol)
+        self.sell_limits.append(limit_price)
         return "id-sell"
+
+    def cancel_open_orders(self):
+        self.cancel_calls += 1
+        return []
 
 
 class ConstModel:
@@ -85,3 +92,20 @@ def test_skips_bar_already_handled(tmp_path):
     assert not journal.has_bar(bar)
     run_cycle(U, ConstModel(0.1), Identity(), FakeBroker(), journal, RiskState(), fetch=fetch, now=NOW)
     assert journal.has_bar(bar)
+
+
+def test_limit_orders_in_limit_market(tmp_path):
+    lu = {**U, "order_type": "limit"}
+    broker = FakeBroker()
+    run_cycle(lu, ConstModel(0.9), Identity(), broker, Journal(tmp_path / "j.db", "test"), RiskState(),
+              fetch=fetch, now=NOW)
+    assert broker.cancel_calls == 1                      # last cycle's unfilled orders cancelled first
+    assert all(p is not None and p > 0 for p in broker.buy_limits)
+
+
+def test_stop_loss_sells_at_market_even_in_limit_market(tmp_path):
+    lu = {**U, "order_type": "limit"}
+    broker = FakeBroker({"BTC/USD": {"qty": 0.1, "avg_entry_price": 10_000.0, "market_value": 10.0}})
+    run_cycle(lu, ConstModel(0.9), Identity(), broker, Journal(tmp_path / "j.db", "test"), RiskState(),
+              fetch=fetch, now=NOW)
+    assert broker.sold == ["BTC/USD"] and broker.sell_limits == [None]

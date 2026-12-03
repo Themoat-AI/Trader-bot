@@ -7,6 +7,10 @@ on:
       dollars:
         description: "Dollars to buy (paper money)"
         default: "100"
+      limit:
+        description: "Use limit orders (what the bot uses for crypto)"
+        type: boolean
+        default: true
 
 concurrency:
   group: test-order           # independent of the bot; it never touches a coin the bot holds
@@ -30,5 +34,5 @@ jobs:
       - name: Buy and sell
         run: |
           set -o pipefail
-          python -m trader.test_order --dollars "${{ inputs.dollars }}" | tee out.txt
+          python -m trader.test_order --dollars "${{ inputs.dollars }}" ${{ inputs.limit && '--limit' || '' }} | tee out.txt
           { echo "## Test order"; echo '```'; cat out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

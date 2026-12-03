@@ -164,7 +164,7 @@ def main():
         for name in args.recipes.split(","):
             recipe = RECIPES[name]
             preds, metrics = walk_forward(df, recipe)
-            preds[["timestamp", "symbol", "close", "vol_24", "mkt_sma_ratio_168", "future_ret", "target",
+            preds[["timestamp", "symbol", "close", "low", "high", "vol_24", "mkt_sma_ratio_168", "future_ret", "target",
                    "p_up", "enter_thr", "exit_thr", "fold"]] \
                 .to_csv(config.REPORT_DIR / f"{u['name']}_oos_{name}.csv", index=False)
             print(f"\nWalk-forward: {name} {recipe}")

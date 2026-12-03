@@ -56,3 +56,11 @@ def test_params_use_model_calibration():
     p = params_for({"enter_threshold": 0.71, "exit_threshold": 0.42})
     if config.THRESHOLD_MODE == "quantile":
         assert (p.enter_threshold, p.exit_threshold) == (0.71, 0.42)
+
+
+def test_limit_price_and_qty_rounding():
+    from trader.broker import floor_qty, round_price
+    assert round_price(60475.678) == 60475.68
+    assert round_price(4.6029051) == 4.6029
+    assert round_price(0.0612345678) == 0.061235
+    assert floor_qty(0.0016218399999) == 0.001621839
