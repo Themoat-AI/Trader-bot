@@ -1823,3 +1823,17 @@ alpaca.common.exceptions.APIError: {"code":40310000,"existing_order_id":"2963cbc
 2026-12-03 06:02:03,728 INFO BTC/USD  p_up 0.322              HOLD (no signal)
 2026-12-03 06:02:04,323 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-11-27 18:00:00+00:00
 2026-12-03 06:02:04,367 INFO Market closed, skipping.
+2026-12-03 07:02:01,688 INFO Bot started: universe=crypto symbols=['BTC/USD', 'ETH/USD', 'SOL/USD', 'LTC/USD', 'LINK/USD', 'AVAX/USD', 'DOGE/USD', 'BCH/USD', 'UNI/USD', 'AAVE/USD', 'DOT/USD'] dry_run=False model trained until 2026-11-29 11:00:00+00:00
+2026-12-03 07:02:04,205 INFO ETH/USD  p_up 0.320 held   4 bars  HOLD (in position)
+2026-12-03 07:02:04,207 INFO UNI/USD  p_up 0.522              HOLD (blocked: daily loss limit)
+2026-12-03 07:02:04,208 INFO DOT/USD  p_up 0.480              HOLD (blocked: daily loss limit)
+2026-12-03 07:02:04,209 INFO LTC/USD  p_up 0.478              HOLD (blocked: daily loss limit)
+2026-12-03 07:02:04,210 INFO SOL/USD  p_up 0.466              HOLD (blocked: daily loss limit)
+2026-12-03 07:02:04,211 INFO DOGE/USD p_up 0.458              HOLD (blocked: daily loss limit)
+2026-12-03 07:02:04,212 INFO AAVE/USD p_up 0.457              HOLD (blocked: daily loss limit)
+2026-12-03 07:02:04,213 INFO LINK/USD p_up 0.452              HOLD (blocked: daily loss limit)
+2026-12-03 07:02:04,214 INFO AVAX/USD p_up 0.451              HOLD (blocked: daily loss limit)
+2026-12-03 07:02:04,216 INFO BCH/USD  p_up 0.427              HOLD (blocked: daily loss limit)
+2026-12-03 07:02:04,217 INFO BTC/USD  p_up 0.423              HOLD (blocked: daily loss limit)
+2026-12-03 07:02:04,756 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-11-27 18:00:00+00:00
+2026-12-03 07:02:04,800 INFO Market closed, skipping.
