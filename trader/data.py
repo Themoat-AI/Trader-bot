@@ -78,7 +78,7 @@ def bars_path(u):
 
 
 def save_bars(df, u):
-    config.DATA_DIR.mkdir(exist_ok=True)
+    config.DATA_DIR.mkdir(parents=True, exist_ok=True)
     df.to_csv(bars_path(u), index=False)
 
 

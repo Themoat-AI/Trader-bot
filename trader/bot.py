@@ -149,7 +149,7 @@ def main():
     parser.add_argument("--once", action="store_true")
     args = parser.parse_args()
 
-    config.DATA_DIR.mkdir(exist_ok=True)
+    config.DATA_DIR.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
                         handlers=[logging.StreamHandler(), logging.FileHandler(config.DATA_DIR / "bot.log")])
 

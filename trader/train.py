@@ -112,8 +112,8 @@ def main():
           f"{df['timestamp'].min().date()} to {df['timestamp'].max().date()}")
     print(f"Target: next {config.HORIZON_BARS} bars return > {config.round_trip_cost(u):.2%} "
           f"(round-trip cost). Base rate {df['target'].mean():.3f}")
-    config.REPORT_DIR.mkdir(exist_ok=True)
-    config.MODEL_DIR.mkdir(exist_ok=True)
+    config.REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    config.MODEL_DIR.mkdir(parents=True, exist_ok=True)
 
     if not args.skip_walk_forward:
         pd.set_option("display.width", 140)
