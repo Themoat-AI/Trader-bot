@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: write              # to save the journal to the bot-state branch
+  actions: write               # to start the next run when this one ends
 
 concurrency:
   group: bot-state             # never run two jobs that write state at once
@@ -61,3 +62,12 @@ jobs:
       - name: Save state
         if: always()
         run: deploy/save_state.sh "Bot run ended $(date -u +%Y-%m-%dT%H:%MZ)"
+
+      # GitHub's scheduler often skips runs for hours, so each run starts the next
+      # one itself. Cancelling a run by hand stops the chain (cancelled runs skip this);
+      # the schedule above restarts it eventually, or use "Run workflow".
+      - name: Start the next run
+        if: success() || failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run trade.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}"

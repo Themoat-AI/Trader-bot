@@ -141,7 +141,7 @@ GitHub Actions runs the bot for free from this repo:
 
 | Workflow | When | What |
 |---|---|---|
-| **Trade** | each run trades every hour for ~5.5h; triggers every 15 min queue the next run | one bot cycle per market (crypto + stocks), placing **paper** orders; summary on the run page |
+| **Trade** | each run trades every hour for ~5.5h, then starts the next run itself (cancel a run to stop) | one bot cycle per market (crypto + stocks), placing **paper** orders; summary on the run page |
 | **Retrain** | every day 03:23 UTC | fresh data, retrain, backtest |
 | **Export data** | manual | saves price history to the `data-cache` branch for offline research |
 | **Tests** | every push | runs the test suite |
