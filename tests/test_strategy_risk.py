@@ -66,3 +66,11 @@ def test_limit_price_and_qty_rounding():
     assert round_price(4.6029051) == 4.6029
     assert round_price(0.0612345678) == 0.061235
     assert floor_qty(0.0016218399999) == 0.001621839
+
+
+def test_trend_exit_sells_held_positions_in_a_downtrend_only_when_enabled():
+    on = Params(enter_threshold=0.6, exit_threshold=0.45, min_hold_bars=6, trend_exit=True)
+    off = Params(enter_threshold=0.6, exit_threshold=0.45, min_hold_bars=6, trend_exit=False)
+    assert decide(0.9, True, bars_held=1, entry_price=100, price=100, params=on, uptrend=False) == \
+        ("SELL", "market turned down")
+    assert decide(0.9, True, bars_held=1, entry_price=100, price=100, params=off, uptrend=False)[0] == "HOLD"

@@ -109,7 +109,7 @@ def simulate(preds, u, params=Params(), limits=RiskLimits(), start_cash=100_000.
             price, p = close.iat[i, symbols.index(s)], p_up.iat[i, symbols.index(s)]
             if np.isnan(price) or np.isnan(p):
                 continue
-            action, reason = decide(p, True, pos["bars_held"], pos["entry_price"], price, params)
+            action, reason = decide(p, True, pos["bars_held"], pos["entry_price"], price, params, uptrend=up)
             if risk.killed:
                 action, reason = "SELL", "max drawdown kill switch"
             if action == "SELL":

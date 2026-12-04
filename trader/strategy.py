@@ -16,6 +16,7 @@ class Params:
     max_hold_bars: int = config.MAX_HOLD_BARS
     stop_loss: float = config.STOP_LOSS
     regime_filter: bool = config.REGIME_FILTER
+    trend_exit: bool = False     # also SELL held positions when the market turns down
 
 
 def params_for(meta=None, u=None, **overrides):
@@ -52,6 +53,8 @@ def decide(p_up, holding, bars_held=0, entry_price=None, price=None, params=Para
             return "SELL", "stop loss"
         if bars_held >= params.max_hold_bars:
             return "SELL", "max hold time"
+        if params.trend_exit and not uptrend:
+            return "SELL", "market turned down"
         if bars_held >= params.min_hold_bars and p_up < params.exit_threshold:
             return "SELL", "model turned negative"
         return "HOLD", "in position"

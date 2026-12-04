@@ -65,6 +65,10 @@ profit even when it was right.
 | Max positions | 3 | 3 |
 | Orders | **limit orders** at the bid/ask (0.15% maker fee); stops use market orders | market |
 
+Option, off: `"trend_exit": True` in a market's strategy also sells held positions when
+BTC/SPY drops below its weekly average. Tested Dec 2026: crypto +1.5% (worst drop −4.8%)
+vs +3.2% (−6.3%) without it; stocks −6.6% vs +3.2%. Less risk but less return, so not on.
+
 Always: max 10% of equity per position (smaller for volatile assets, and scaled by the live
 scorecard), stop opening trades for the day at −2%, shut down at −15% from peak.
 

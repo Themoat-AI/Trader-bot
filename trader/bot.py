@@ -107,7 +107,7 @@ def run_cycle(u, model, scaler, broker, journal, risk, params=Params(), limits=R
             continue
         price, p = float(latest.at[symbol, "close"]), float(probs[symbol])
         held = bars_since(bars, symbol, journal.entry_time(symbol))
-        action, reason = decide(p, True, held, pos["avg_entry_price"], price, params)
+        action, reason = decide(p, True, held, pos["avg_entry_price"], price, params, uptrend=uptrend)
         if risk.killed:
             action, reason = "SELL", "max drawdown kill switch"
         journal.decision(symbol, latest.at[symbol, "timestamp"], price, p, True, action, reason, broker.dry_run)
