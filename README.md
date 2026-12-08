@@ -147,6 +147,7 @@ GitHub Actions runs the bot for free from this repo:
 |---|---|---|
 | **Trade** | each run trades every hour for ~5.5h, then starts the next run itself (cancel a run to stop) | one bot cycle per market (crypto + stocks), placing **paper** orders; summary on the run page |
 | **Retrain** | every day 03:23 UTC | fresh data, retrain, backtest |
+| **Train on RunPod** | manual, or daily when `TRAIN_ON` = `runpod` | trains on a RunPod pod, then deletes it |
 | **Export data** | manual | saves price history to the `data-cache` branch for offline research |
 | **Tests** | every push | runs the test suite |
 
@@ -160,6 +161,28 @@ The journal, model and charts are saved to the `bot-state` branch between runs.
 
 Notes: GitHub can start scheduled runs a few minutes late, and it pauses schedules in
 repos with no activity for 60 days (re-enable them on the Actions tab).
+
+## Training on RunPod
+Training can run on a [RunPod](https://www.runpod.io) pod instead of GitHub's small runners
+(more CPUs, no 6-hour squeeze). The pod saves models to the same `bot-state` branch, so the
+Trade workflow uses them automatically.
+
+**Setup (once):**
+1. On runpod.io: add credit, then **Settings → API Keys → Create** (read/write).
+2. In this repo: **Settings → Secrets and variables → Actions → Secrets** → add `RUNPOD_API_KEY`.
+3. **Actions** tab → **Train on RunPod** → **Run workflow**. It starts a pod, waits for it to
+   train + backtest, then **deletes the pod** (also on failure or cancel) so it stops billing.
+4. To train on RunPod every day instead of on GitHub: **Variables** tab → add `TRAIN_ON` = `runpod`
+   (the GitHub Retrain workflow then skips itself).
+
+The network is NumPy, which runs on **CPU**, so the default is a CPU pod (8 vCPUs, `cpu3c`).
+A GPU pod costs more and won't train faster. Optional variables: `RUNPOD_COMPUTE` (`cpu`/`gpu`),
+`RUNPOD_VCPUS`, `RUNPOD_CPU_FLAVOR`, `RUNPOD_GPU_TYPE`.
+
+From your own computer (needs `RUNPOD_API_KEY`, `GH_TOKEN` with push access, and the Alpaca keys in `.env`):
+```bash
+python deploy/runpod.py --wait
+```
 
 ## Running on your own server instead
 See `deploy/trader-bot.service` (auto-restart on crash) and `deploy/retrain.sh`

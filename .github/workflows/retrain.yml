@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   retrain:
+    if: vars.TRAIN_ON != 'runpod'     # training happens on RunPod instead (train-runpod.yml)
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:

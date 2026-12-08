@@ -1,0 +1,68 @@
+# Trains the models on a RunPod pod and saves them to the bot-state branch,
+# where the Trade workflow picks them up.
+#
+# Setup (once): repo Settings -> Secrets and variables -> Actions
+#   Secrets:   RUNPOD_API_KEY (plus ALPACA_API_KEY, ALPACA_SECRET_KEY you already have)
+#   Variables: TRAIN_ON = runpod   to train here every day instead of the GitHub Retrain workflow
+#              RUNPOD_COMPUTE = cpu|gpu, RUNPOD_CPU_FLAVOR, RUNPOD_VCPUS, RUNPOD_GPU_TYPE (optional)
+name: Train on RunPod
+
+on:
+  schedule:
+    - cron: "23 3 * * *"      # every day 03:23 UTC, only when the TRAIN_ON variable is "runpod"
+  workflow_dispatch:
+    inputs:
+      compute:
+        description: "cpu (the NumPy network runs on CPU) or gpu"
+        default: cpu
+        type: choice
+        options: [cpu, gpu]
+      universes:
+        description: "Markets to train"
+        default: "crypto stocks"
+
+permissions:
+  contents: write              # the pod pushes models to bot-state with this run's token
+
+concurrency:
+  group: retrain
+  cancel-in-progress: false
+
+jobs:
+  train:
+    if: github.event_name == 'workflow_dispatch' || vars.TRAIN_ON == 'runpod'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300       # the token the pod pushes with lasts only while this job runs
+    env:
+      RUNPOD_API_KEY: ${{ secrets.RUNPOD_API_KEY }}
+      ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+      ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+      GH_TOKEN: ${{ github.token }}
+      RUNPOD_COMPUTE: ${{ inputs.compute || vars.RUNPOD_COMPUTE || 'cpu' }}
+      RUNPOD_CPU_FLAVOR: ${{ vars.RUNPOD_CPU_FLAVOR || 'cpu3c' }}
+      RUNPOD_VCPUS: ${{ vars.RUNPOD_VCPUS || '8' }}
+      RUNPOD_GPU_TYPE: ${{ vars.RUNPOD_GPU_TYPE || 'NVIDIA GeForce RTX 4090' }}
+      TRADER_UNIVERSES: ${{ inputs.universes || vars.TRADER_UNIVERSES || 'crypto stocks' }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check keys are set
+        run: |
+          for k in RUNPOD_API_KEY ALPACA_API_KEY ALPACA_SECRET_KEY; do
+            if [ -z "${!k}" ]; then echo "::error::Add the $k secret under Settings -> Secrets and variables -> Actions"; exit 1; fi
+          done
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Train on RunPod
+        run: python deploy/runpod.py --wait --timeout-min 280 --pod-id-file pod_id.txt
+      - name: Make sure the pod is deleted
+        if: always()
+        run: |
+          [ -s pod_id.txt ] && python deploy/runpod.py --delete "$(cat pod_id.txt)" || true
+      - name: Summary
+        if: always()
+        run: |
+          git fetch -q --depth=1 origin bot-state || exit 0
+          for f in runpod_train $(for u in $TRADER_UNIVERSES; do echo ${u}_train ${u}_backtest; done); do
+            git show "FETCH_HEAD:reports/$f.md" 2>/dev/null | { echo "## $f"; echo '```'; cat; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+          done
