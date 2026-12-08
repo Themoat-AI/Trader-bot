@@ -10,6 +10,8 @@ name: Train on RunPod
 on:
   schedule:
     - cron: "23 3 * * *"      # every day 03:23 UTC, only when the TRAIN_ON variable is "runpod"
+  push:
+    paths: [deploy/runpod.trigger]   # edit this file and push to start training from any branch
   workflow_dispatch:
     inputs:
       compute:
@@ -30,7 +32,7 @@ concurrency:
 
 jobs:
   train:
-    if: github.event_name == 'workflow_dispatch' || vars.TRAIN_ON == 'runpod'
+    if: github.event_name != 'schedule' || vars.TRAIN_ON == 'runpod'
     runs-on: ubuntu-latest
     timeout-minutes: 300       # the token the pod pushes with lasts only while this job runs
     env:

@@ -91,7 +91,8 @@ def current_branch():
 def pod_body(args, tag):
     missing = [k for k in ("GH_TOKEN", "ALPACA_API_KEY", "ALPACA_SECRET_KEY") if not os.getenv(k)]
     if missing:
-        sys.exit(f"Missing environment variables: {', '.join(missing)}")
+        print(f"::error::Missing environment variables: {', '.join(missing)}")
+        sys.exit(1)
     body = {
         "name": f"trader-bot-train-{tag}",
         "imageName": args.image,
@@ -198,14 +199,18 @@ def main():
                 status = f"unknown ({e})"
             print(f"{time.strftime('%H:%M:%S')} pod {status}, training...")
             if status in ("EXITED", "TERMINATED"):
-                print("Pod stopped without saving its results; see its logs on runpod.io.")
+                print("::error::Pod stopped without saving its results; see its logs on runpod.io.")
                 break
         else:
-            print(f"Timed out after {args.timeout_min} min.")
+            print(f"::error::Timed out after {args.timeout_min} min.")
     finally:
         delete(pod_id)
     sys.exit(0 if ok else 1)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except RuntimeError as e:          # shown as an annotation on the GitHub run
+        print(f"::error::{e}")
+        sys.exit(1)
