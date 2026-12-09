@@ -4245,3 +4245,18 @@ alpaca.common.exceptions.APIError: {"code":40310000,"existing_order_id":"efec45e
 2026-12-09 01:02:05,558 INFO BTC/USD  p_up 0.308              HOLD (no signal)
 2026-12-09 01:02:06,529 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-12-07 20:00:00+00:00, buy above 0.400, sell below 0.330, max 3 positions
 2026-12-09 01:02:06,657 INFO Market closed, skipping.
+2026-12-09 02:02:01,526 INFO Bot started: universe=crypto symbols=['BTC/USD', 'ETH/USD', 'SOL/USD', 'LTC/USD', 'LINK/USD', 'AVAX/USD', 'DOGE/USD', 'BCH/USD', 'UNI/USD', 'AAVE/USD', 'DOT/USD'] dry_run=False model trained until 2026-12-08 13:00:00+00:00, buy above 0.465, sell below 0.414, max 3 positions
+2026-12-09 02:02:04,901 INFO Live scorecard: 1965 graded, IC +0.140 (t +0.6), buy hit rate 26% -> position size x0.65
+2026-12-09 02:02:04,903 INFO LINK/USD p_up 0.446              HOLD (no signal)
+2026-12-09 02:02:04,904 INFO AVAX/USD p_up 0.417              HOLD (no signal)
+2026-12-09 02:02:04,904 INFO UNI/USD  p_up 0.400              HOLD (no signal)
+2026-12-09 02:02:04,905 INFO SOL/USD  p_up 0.398              HOLD (no signal)
+2026-12-09 02:02:04,906 INFO AAVE/USD p_up 0.384              HOLD (no signal)
+2026-12-09 02:02:04,907 INFO ETH/USD  p_up 0.384              HOLD (no signal)
+2026-12-09 02:02:04,908 INFO DOT/USD  p_up 0.381              HOLD (no signal)
+2026-12-09 02:02:04,909 INFO DOGE/USD p_up 0.365              HOLD (no signal)
+2026-12-09 02:02:04,910 INFO LTC/USD  p_up 0.360              HOLD (no signal)
+2026-12-09 02:02:04,910 INFO BCH/USD  p_up 0.325              HOLD (no signal)
+2026-12-09 02:02:04,911 INFO BTC/USD  p_up 0.316              HOLD (no signal)
+2026-12-09 02:02:05,926 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-12-07 20:00:00+00:00, buy above 0.400, sell below 0.330, max 3 positions
+2026-12-09 02:02:06,028 INFO Market closed, skipping.
