@@ -1,0 +1,315 @@
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0
+// https://mozilla.org/MPL/2.0/
+//
+// Ensemble Predictor
+// ------------------
+// Combines 24 of TradingView's built-in indicators (trend, momentum, channel and
+// volume) into one consensus score from -100 (strong down) to +100 (strong up).
+//
+// Every indicator casts a vote between -1 and +1 on every bar. In adaptive mode the
+// script also grades each indicator: it compares the vote it cast `horizon` bars ago
+// with what price actually did since then, and keeps a running "edge" for it.
+// Indicators that have been right lately get more weight, ones that have been wrong
+// get less (or, if you allow it, their vote is flipped). No future data is used:
+// a vote is only graded once its horizon has fully passed.
+//
+// This is a research tool, not a promise of profit. Check the "hit rate" row of the
+// table: around 50% means the score has no edge on this symbol and timeframe.
+
+//@version=6
+indicator("Ensemble Predictor", shorttitle = "EnsPred", overlay = false, max_lines_count = 50, max_labels_count = 500)
+
+// ───────────────────────────── Inputs ─────────────────────────────
+grpP = "Predictor"
+horizon      = input.int(5, "Prediction horizon (bars)", minval = 1, maxval = 100, group = grpP, tooltip = "How many bars ahead the score is trying to predict. Indicators are graded on this horizon.")
+adaptive     = input.bool(true, "Adaptive weights (learn each indicator's edge)", group = grpP)
+allowInvert  = input.bool(false, "Flip indicators that are consistently wrong", group = grpP, tooltip = "When on, an indicator with a negative edge votes the opposite way. Useful in ranging markets where oscillators work as mean reversion.")
+skillLen     = input.int(200, "Edge memory (bars)", minval = 20, group = grpP)
+minEdge      = input.float(0.0, "Ignore indicators with |edge| below", minval = 0, step = 0.01, group = grpP)
+smoothLen    = input.int(3, "Score smoothing", minval = 1, group = grpP)
+thrLong      = input.float(30, "Long signal level", minval = 0, maxval = 100, group = grpP)
+thrShort     = input.float(-30, "Short signal level", minval = -100, maxval = 0, group = grpP)
+
+grpF = "Filter"
+useHTF       = input.bool(false, "Only trade with the higher-timeframe trend", group = grpF)
+htf          = input.timeframe("D", "Higher timeframe", group = grpF)
+
+grpW = "Category weights"
+wTrend       = input.float(1.0, "Trend", minval = 0, step = 0.1, group = grpW)
+wMom         = input.float(1.0, "Momentum / oscillators", minval = 0, step = 0.1, group = grpW)
+wChan        = input.float(1.0, "Volatility / channels", minval = 0, step = 0.1, group = grpW)
+wVol         = input.float(1.0, "Volume", minval = 0, step = 0.1, group = grpW)
+
+grpL = "Lengths"
+fastLen      = input.int(20, "Fast EMA", minval = 1, group = grpL)
+slowLen      = input.int(50, "Slow EMA", minval = 1, group = grpL)
+longLen      = input.int(200, "Long SMA", minval = 1, group = grpL)
+rsiLen       = input.int(14, "RSI / Stoch / MFI", minval = 2, group = grpL)
+chanLen      = input.int(20, "Bollinger / Keltner / Donchian / CMF", minval = 2, group = grpL)
+adxLen       = input.int(14, "DMI / ADX", minval = 2, group = grpL)
+aroonLen     = input.int(25, "Aroon", minval = 2, group = grpL)
+stFactor     = input.float(3.0, "Supertrend factor", minval = 0.1, step = 0.1, group = grpL)
+stAtr        = input.int(10, "Supertrend ATR", minval = 1, group = grpL)
+
+grpD = "Display"
+showTable    = input.bool(true, "Show indicator table", group = grpD)
+showSignals  = input.bool(true, "Show buy/sell signals on the price chart", group = grpD)
+showProj     = input.bool(true, "Show projected move on the price chart", group = grpD)
+
+// ───────────────────────────── Helpers ─────────────────────────────
+f_clip(float x) => nz(math.max(-1.0, math.min(1.0, x)))
+
+// x divided by its own recent standard deviation (0 when undefined)
+f_z(float x, int len) =>
+    sd = ta.stdev(x, len)
+    nz(sd) > 0 ? x / sd : 0.0
+
+// Edge of a vote: average of (vote cast `horizon` bars ago) × (direction price moved since).
+// +1 = always right, 0 = coin flip, -1 = always wrong.
+f_edge(float v) =>
+    fwd = math.sign(close - close[horizon])
+    ta.ema(nz(v[horizon] * fwd), skillLen)
+
+f_donchMid(int len) => math.avg(ta.highest(high, len), ta.lowest(low, len))
+
+atr    = ta.atr(14)
+atrSafe = nz(atr) > 0 ? atr : syminfo.mintick
+hasVol = ta.cum(nz(volume)) > 0
+
+// ───────────────────────────── Trend ─────────────────────────────
+emaF = ta.ema(close, fastLen)
+emaS = ta.ema(close, slowLen)
+v01 = f_clip((emaF - emaS) / (atrSafe * 0.5))                       // EMA cross
+
+smaL = ta.sma(close, longLen)
+v02 = f_clip((close - smaL) / (atrSafe * 2))                        // price vs long SMA
+
+[macdLine, macdSig, macdHist] = ta.macd(close, 12, 26, 9)
+v03 = f_clip(f_z(macdHist, 100))                                    // MACD histogram
+
+[diPlus, diMinus, adx] = ta.dmi(adxLen, adxLen)
+v04 = f_clip((diPlus - diMinus) / 20) * math.min(nz(adx) / 25, 1)  // DMI, scaled by ADX strength
+
+[stLine, stDir] = ta.supertrend(stFactor, stAtr)
+v05 = stDir < 0 ? 1.0 : -1.0                                        // Supertrend (dir < 0 = up)
+
+psar = ta.sar(0.02, 0.02, 0.2)
+v06 = close > psar ? 1.0 : -1.0                                     // Parabolic SAR
+
+tenkan  = f_donchMid(9)
+kijun   = f_donchMid(26)
+spanA   = math.avg(tenkan, kijun)[25]                               // cloud as drawn on this bar
+spanB   = f_donchMid(52)[25]
+cloudHi = math.max(spanA, spanB)
+cloudLo = math.min(spanA, spanB)
+v07 = (close > cloudHi ? 0.5 : close < cloudLo ? -0.5 : 0.0) + (tenkan > kijun ? 0.5 : tenkan < kijun ? -0.5 : 0.0)  // Ichimoku
+
+hma = ta.hma(close, 21)
+v08 = f_clip((hma - hma[2]) / (atrSafe * 0.5))                      // Hull MA slope
+
+aroonUp = 100.0 * (aroonLen + ta.highestbars(high, aroonLen + 1)) / aroonLen
+aroonDn = 100.0 * (aroonLen + ta.lowestbars(low, aroonLen + 1)) / aroonLen
+v09 = f_clip((aroonUp - aroonDn) / 100)                             // Aroon
+
+// ───────────────────────────── Momentum ─────────────────────────────
+rsi = ta.rsi(close, rsiLen)
+v10 = f_clip((rsi - 50) / 20)                                       // RSI
+
+stK = ta.sma(ta.stoch(close, high, low, rsiLen), 3)
+stD = ta.sma(stK, 3)
+v11 = f_clip((stK - 50) / 60 + (stK > stD ? 0.5 : -0.5))            // Stochastic
+
+srK = ta.sma(ta.stoch(rsi, rsi, rsi, rsiLen), 3)
+srD = ta.sma(srK, 3)
+v12 = f_clip((srK - 50) / 60 + (srK > srD ? 0.5 : -0.5))            // Stochastic RSI
+
+v13 = f_clip(ta.cci(hlc3, 20) / 150)                                // CCI
+v14 = f_clip((ta.wpr(rsiLen) + 50) / 30)                            // Williams %R
+v15 = f_clip(f_z(ta.roc(close, 10), 100))                           // Rate of change
+
+ao  = ta.sma(hl2, 5) - ta.sma(hl2, 34)
+v16 = f_clip(0.5 * f_z(ao, 100) + (ao > ao[1] ? 0.5 : -0.5))        // Awesome Oscillator
+
+v17 = f_clip(ta.tsi(close, 13, 25) * 3)                             // True Strength Index
+
+// ───────────────────────────── Volatility / channels ─────────────────────────────
+[bbMid, bbUp, bbLo] = ta.bb(close, chanLen, 2.0)
+v18 = bbUp > bbLo ? f_clip(((close - bbLo) / (bbUp - bbLo) - 0.5) * 2) : 0.0   // Bollinger %B
+
+[kcMid, kcUp, kcLo] = ta.kc(close, chanLen, 1.5)
+v19 = kcUp > kcLo ? f_clip(((close - kcLo) / (kcUp - kcLo) - 0.5) * 2) : 0.0   // Keltner position
+
+dcHi = ta.highest(high, chanLen)[1]
+dcLo = ta.lowest(low, chanLen)[1]
+v20 = dcHi > dcLo ? f_clip(((close - dcLo) / (dcHi - dcLo) - 0.5) * 2) : 0.0   // Donchian breakout
+
+// ───────────────────────────── Volume ─────────────────────────────
+obv = ta.obv
+v21 = hasVol ? f_clip(f_z(obv - ta.ema(obv, chanLen), chanLen)) : 0.0          // OBV vs its EMA
+
+v22 = hasVol ? f_clip((ta.mfi(hlc3, rsiLen) - 50) / 20) : 0.0                  // Money Flow Index
+
+mfm = high > low ? ((close - low) - (high - close)) / (high - low) : 0.0
+cmfDen = math.sum(nz(volume), chanLen)
+cmf = cmfDen > 0 ? math.sum(mfm * nz(volume), chanLen) / cmfDen : 0.0
+v23 = hasVol ? f_clip(cmf * 4) : 0.0                                           // Chaikin Money Flow
+
+vwap = ta.vwap(hlc3)
+v24 = hasVol ? f_clip((close - vwap) / atrSafe) : 0.0                          // VWAP
+
+// ───────────────────────────── Edges (one per indicator) ─────────────────────────────
+e01 = f_edge(v01)
+e02 = f_edge(v02)
+e03 = f_edge(v03)
+e04 = f_edge(v04)
+e05 = f_edge(v05)
+e06 = f_edge(v06)
+e07 = f_edge(v07)
+e08 = f_edge(v08)
+e09 = f_edge(v09)
+e10 = f_edge(v10)
+e11 = f_edge(v11)
+e12 = f_edge(v12)
+e13 = f_edge(v13)
+e14 = f_edge(v14)
+e15 = f_edge(v15)
+e16 = f_edge(v16)
+e17 = f_edge(v17)
+e18 = f_edge(v18)
+e19 = f_edge(v19)
+e20 = f_edge(v20)
+e21 = f_edge(v21)
+e22 = f_edge(v22)
+e23 = f_edge(v23)
+e24 = f_edge(v24)
+
+// ───────────────────────────── Combine ─────────────────────────────
+var names = array.from("EMA cross", "Price vs SMA", "MACD", "DMI/ADX", "Supertrend", "Parabolic SAR", "Ichimoku", "Hull MA", "Aroon", "RSI", "Stochastic", "Stoch RSI", "CCI", "Williams %R", "ROC", "Awesome Osc", "TSI", "Bollinger %B", "Keltner", "Donchian", "OBV", "MFI", "CMF", "VWAP")
+var cats  = array.from(0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3)
+
+votes = array.from(v01, v02, v03, v04, v05, v06, v07, v08, v09, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24)
+edges = array.from(e01, e02, e03, e04, e05, e06, e07, e08, e09, e10, e11, e12, e13, e14, e15, e16, e17, e18, e19, e20, e21, e22, e23, e24)
+weights = array.new_float(24, 0.0)
+
+f_catWeight(int c) => c == 0 ? wTrend : c == 1 ? wMom : c == 2 ? wChan : wVol
+
+float num = 0.0
+float den = 0.0
+for i = 0 to 23
+    c = array.get(cats, i)
+    e = nz(array.get(edges, i))
+    float w = f_catWeight(c)
+    if c == 3 and not hasVol
+        w := 0.0
+    if adaptive
+        w := math.abs(e) < minEdge ? 0.0 : w * (allowInvert ? e : math.max(e, 0.0))
+    array.set(weights, i, w)
+    num += w * array.get(votes, i)
+    den += math.abs(w)
+
+// Before any indicator has earned an edge, fall back to equal weights
+if den == 0
+    for i = 0 to 23
+        c = array.get(cats, i)
+        float w = (c == 3 and not hasVol) ? 0.0 : f_catWeight(c)
+        array.set(weights, i, w)
+        num += w * array.get(votes, i)
+        den += w
+
+rawScore = den > 0 ? num / den * 100 : 0.0
+score    = ta.ema(rawScore, smoothLen)
+agree    = 0
+for i = 0 to 23
+    if array.get(weights, i) != 0 and math.sign(array.get(votes, i) * math.sign(array.get(weights, i))) == math.sign(score)
+        agree += 1
+active = 0
+for i = 0 to 23
+    if array.get(weights, i) != 0
+        active += 1
+
+// ───────────────────────────── Self-check: how often was the score right? ─────────────────────────────
+var float hitRate = 0.5
+var int   graded  = 0
+pastScore = score[horizon]
+if not na(pastScore) and math.abs(pastScore) >= 10 and close != close[horizon]
+    hit = math.sign(pastScore) == math.sign(close - close[horizon]) ? 1.0 : 0.0
+    graded += 1
+    hitRate += (hit - hitRate) * (2.0 / (math.min(graded, skillLen) + 1))
+
+// ───────────────────────────── Higher-timeframe filter ─────────────────────────────
+htfDir = request.security(syminfo.tickerid, htf, (ta.ema(close, 50) > ta.ema(close, 200) ? 1 : -1)[1], lookahead = barmerge.lookahead_on)
+okLong  = not useHTF or htfDir > 0
+okShort = not useHTF or htfDir < 0
+
+// ───────────────────────────── Signals ─────────────────────────────
+crossUp = ta.crossover(score, thrLong)
+crossDn = ta.crossunder(score, thrShort)
+longSig  = crossUp and okLong
+shortSig = crossDn and okShort
+
+// ───────────────────────────── Plots ─────────────────────────────
+scoreCol = color.from_gradient(score, -100, 100, color.new(color.red, 0), color.new(color.green, 0))
+hline(0, "Zero", color = color.gray, linestyle = hline.style_dotted)
+hline(thrLong, "Long level", color = color.new(color.green, 50), linestyle = hline.style_dashed)
+hline(thrShort, "Short level", color = color.new(color.red, 50), linestyle = hline.style_dashed)
+plot(score, "Score", color = scoreCol, style = plot.style_columns)
+plot(rawScore, "Raw score", color = color.new(color.gray, 40), linewidth = 1)
+
+plotshape(showSignals and longSig, "Buy", shape.triangleup, location.belowbar, color.green, size = size.small, text = "BUY", textcolor = color.green, force_overlay = true)
+plotshape(showSignals and shortSig, "Sell", shape.triangledown, location.abovebar, color.red, size = size.small, text = "SELL", textcolor = color.red, force_overlay = true)
+
+// Projected move: score × ATR × √horizon, drawn from the last bar
+var line  projLine  = na
+var label projLabel = na
+if showProj and barstate.islast
+    line.delete(projLine)
+    label.delete(projLabel)
+    target = close + score / 100 * atrSafe * math.sqrt(horizon)
+    pc = score >= 0 ? color.green : color.red
+    projLine := line.new(bar_index, close, bar_index + horizon, target, color = pc, style = line.style_dashed, width = 2, force_overlay = true)
+    projLabel := label.new(bar_index + horizon, target, str.format("{0} in {1} bars\nscore {2}, hit rate {3}%", str.tostring(target, format.mintick), horizon, str.tostring(score, "#"), str.tostring(hitRate * 100, "#")), color = color.new(pc, 80), textcolor = pc, style = score >= 0 ? label.style_label_lower_left : label.style_label_upper_left, size = size.small, force_overlay = true)
+
+// ───────────────────────────── Table ─────────────────────────────
+var table tbl = table.new(position.top_right, 4, 29, bgcolor = color.new(color.black, 20), border_width = 1, border_color = color.new(color.gray, 70))
+var bool merged = false
+f_voteCol(float v) => v > 0.2 ? color.green : v < -0.2 ? color.red : color.gray
+
+if showTable and barstate.islast
+    txt = color.white
+    sz  = size.tiny
+    table.cell(tbl, 0, 0, "Indicator", text_color = txt, text_size = sz)
+    table.cell(tbl, 1, 0, "Vote", text_color = txt, text_size = sz)
+    table.cell(tbl, 2, 0, "Edge", text_color = txt, text_size = sz)
+    table.cell(tbl, 3, 0, "Weight", text_color = txt, text_size = sz)
+    float maxW = 0.0
+    for i = 0 to 23
+        maxW := math.max(maxW, math.abs(array.get(weights, i)))
+    for i = 0 to 23
+        v = array.get(votes, i)
+        e = nz(array.get(edges, i))
+        w = array.get(weights, i)
+        r = i + 1
+        table.cell(tbl, 0, r, array.get(names, i), text_color = w == 0 ? color.gray : txt, text_size = sz, text_halign = text.align_left)
+        table.cell(tbl, 1, r, str.tostring(v, "#.##"), text_color = f_voteCol(v), text_size = sz)
+        table.cell(tbl, 2, r, str.tostring(e * 100, "#.#") + "%", text_color = e > 0 ? color.green : e < 0 ? color.red : color.gray, text_size = sz)
+        table.cell(tbl, 3, r, w == 0 ? "off" : (w < 0 ? "flip " : "") + str.tostring(maxW > 0 ? math.abs(w) / maxW * 100 : 0, "#") + "%", text_color = txt, text_size = sz)
+    table.cell(tbl, 0, 25, "SCORE", text_color = txt, text_size = size.small)
+    table.cell(tbl, 1, 25, str.tostring(score, "#"), text_color = scoreCol, text_size = size.small)
+    table.cell(tbl, 2, 25, score >= thrLong ? "LONG" : score <= thrShort ? "SHORT" : "NEUTRAL", text_color = scoreCol, text_size = size.small)
+    table.cell(tbl, 0, 26, "Agreeing", text_color = txt, text_size = sz)
+    table.cell(tbl, 1, 26, str.tostring(agree) + " / " + str.tostring(active), text_color = txt, text_size = sz)
+    table.cell(tbl, 0, 27, "Hit rate (" + str.tostring(horizon) + " bars)", text_color = txt, text_size = sz)
+    table.cell(tbl, 1, 27, str.tostring(hitRate * 100, "#.#") + "% of " + str.tostring(graded), text_color = hitRate > 0.53 ? color.green : hitRate < 0.47 ? color.red : color.gray, text_size = sz)
+    table.cell(tbl, 0, 28, "HTF trend (" + htf + ")", text_color = txt, text_size = sz)
+    table.cell(tbl, 1, 28, htfDir > 0 ? "UP" : "DOWN", text_color = htfDir > 0 ? color.green : color.red, text_size = sz)
+    if not merged
+        table.merge_cells(tbl, 2, 25, 3, 25)
+        table.merge_cells(tbl, 1, 26, 3, 26)
+        table.merge_cells(tbl, 1, 27, 3, 27)
+        table.merge_cells(tbl, 1, 28, 3, 28)
+        merged := true
+
+// ───────────────────────────── Alerts ─────────────────────────────
+alertcondition(longSig, "Ensemble BUY", "Ensemble Predictor: score crossed above the long level on {{ticker}} ({{interval}})")
+alertcondition(shortSig, "Ensemble SELL", "Ensemble Predictor: score crossed below the short level on {{ticker}} ({{interval}})")
+alertcondition(ta.cross(score, 0), "Ensemble direction change", "Ensemble Predictor: score crossed zero on {{ticker}} ({{interval}})")
