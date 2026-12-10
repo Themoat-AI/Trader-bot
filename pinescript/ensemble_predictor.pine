@@ -1,4 +1,4 @@
-// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0
+// This Pine Script code is subject to the terms of the Mozilla Public License 2.0
 // https://mozilla.org/MPL/2.0/
 //
 // Ensemble Predictor
@@ -19,7 +19,7 @@
 //@version=6
 indicator("Ensemble Predictor", shorttitle = "EnsPred", overlay = false, max_lines_count = 50, max_labels_count = 500)
 
-// ───────────────────────────── Inputs ─────────────────────────────
+// ----------------------------- Inputs -----------------------------
 grpP = "Predictor"
 horizon      = input.int(5, "Prediction horizon (bars)", minval = 1, maxval = 100, group = grpP, tooltip = "How many bars ahead the score is trying to predict. Indicators are graded on this horizon.")
 adaptive     = input.bool(true, "Adaptive weights (learn each indicator's edge)", group = grpP)
@@ -56,7 +56,7 @@ showTable    = input.bool(true, "Show indicator table", group = grpD)
 showSignals  = input.bool(true, "Show buy/sell signals on the price chart", group = grpD)
 showProj     = input.bool(true, "Show projected move on the price chart", group = grpD)
 
-// ───────────────────────────── Helpers ─────────────────────────────
+// ----------------------------- Helpers -----------------------------
 f_clip(float x) => nz(math.max(-1.0, math.min(1.0, x)))
 
 // x divided by its own recent standard deviation (0 when undefined)
@@ -64,7 +64,7 @@ f_z(float x, int len) =>
     sd = ta.stdev(x, len)
     nz(sd) > 0 ? x / sd : 0.0
 
-// Edge of a vote: average of (vote cast `horizon` bars ago) × (direction price moved since).
+// Edge of a vote: average of (vote cast `horizon` bars ago) x (direction price moved since).
 // +1 = always right, 0 = coin flip, -1 = always wrong.
 f_edge(float v) =>
     fwd = math.sign(close - close[horizon])
@@ -72,11 +72,11 @@ f_edge(float v) =>
 
 f_donchMid(int len) => math.avg(ta.highest(high, len), ta.lowest(low, len))
 
-atr    = ta.atr(14)
-atrSafe = nz(atr) > 0 ? atr : syminfo.mintick
+atrVal  = ta.atr(14)
+atrSafe = nz(atrVal) > 0 ? atrVal : syminfo.mintick
 hasVol = ta.cum(nz(volume)) > 0
 
-// ───────────────────────────── Trend ─────────────────────────────
+// ----------------------------- Trend -----------------------------
 emaF = ta.ema(close, fastLen)
 emaS = ta.ema(close, slowLen)
 v01 = f_clip((emaF - emaS) / (atrSafe * 0.5))                       // EMA cross
@@ -87,8 +87,8 @@ v02 = f_clip((close - smaL) / (atrSafe * 2))                        // price vs 
 [macdLine, macdSig, macdHist] = ta.macd(close, 12, 26, 9)
 v03 = f_clip(f_z(macdHist, 100))                                    // MACD histogram
 
-[diPlus, diMinus, adx] = ta.dmi(adxLen, adxLen)
-v04 = f_clip((diPlus - diMinus) / 20) * math.min(nz(adx) / 25, 1)  // DMI, scaled by ADX strength
+[diPlus, diMinus, adxVal] = ta.dmi(adxLen, adxLen)
+v04 = f_clip((diPlus - diMinus) / 20) * math.min(nz(adxVal) / 25, 1)  // DMI, scaled by ADX strength
 
 [stLine, stDir] = ta.supertrend(stFactor, stAtr)
 v05 = stDir < 0 ? 1.0 : -1.0                                        // Supertrend (dir < 0 = up)
@@ -98,28 +98,30 @@ v06 = close > psar ? 1.0 : -1.0                                     // Parabolic
 
 tenkan  = f_donchMid(9)
 kijun   = f_donchMid(26)
-spanA   = math.avg(tenkan, kijun)[25]                               // cloud as drawn on this bar
-spanB   = f_donchMid(52)[25]
+senkouB = f_donchMid(52)
+senkouA = math.avg(tenkan, kijun)
+spanA   = senkouA[25]                                               // cloud as drawn on this bar
+spanB   = senkouB[25]
 cloudHi = math.max(spanA, spanB)
 cloudLo = math.min(spanA, spanB)
 v07 = (close > cloudHi ? 0.5 : close < cloudLo ? -0.5 : 0.0) + (tenkan > kijun ? 0.5 : tenkan < kijun ? -0.5 : 0.0)  // Ichimoku
 
-hma = ta.hma(close, 21)
-v08 = f_clip((hma - hma[2]) / (atrSafe * 0.5))                      // Hull MA slope
+hmaVal = ta.hma(close, 21)
+v08 = f_clip((hmaVal - hmaVal[2]) / (atrSafe * 0.5))                      // Hull MA slope
 
 aroonUp = 100.0 * (aroonLen + ta.highestbars(high, aroonLen + 1)) / aroonLen
 aroonDn = 100.0 * (aroonLen + ta.lowestbars(low, aroonLen + 1)) / aroonLen
 v09 = f_clip((aroonUp - aroonDn) / 100)                             // Aroon
 
-// ───────────────────────────── Momentum ─────────────────────────────
-rsi = ta.rsi(close, rsiLen)
-v10 = f_clip((rsi - 50) / 20)                                       // RSI
+// ----------------------------- Momentum -----------------------------
+rsiVal = ta.rsi(close, rsiLen)
+v10 = f_clip((rsiVal - 50) / 20)                                       // RSI
 
 stK = ta.sma(ta.stoch(close, high, low, rsiLen), 3)
 stD = ta.sma(stK, 3)
 v11 = f_clip((stK - 50) / 60 + (stK > stD ? 0.5 : -0.5))            // Stochastic
 
-srK = ta.sma(ta.stoch(rsi, rsi, rsi, rsiLen), 3)
+srK = ta.sma(ta.stoch(rsiVal, rsiVal, rsiVal, rsiLen), 3)
 srD = ta.sma(srK, 3)
 v12 = f_clip((srK - 50) / 60 + (srK > srD ? 0.5 : -0.5))            // Stochastic RSI
 
@@ -132,7 +134,7 @@ v16 = f_clip(0.5 * f_z(ao, 100) + (ao > ao[1] ? 0.5 : -0.5))        // Awesome O
 
 v17 = f_clip(ta.tsi(close, 13, 25) * 3)                             // True Strength Index
 
-// ───────────────────────────── Volatility / channels ─────────────────────────────
+// ----------------------------- Volatility / channels -----------------------------
 [bbMid, bbUp, bbLo] = ta.bb(close, chanLen, 2.0)
 v18 = bbUp > bbLo ? f_clip(((close - bbLo) / (bbUp - bbLo) - 0.5) * 2) : 0.0   // Bollinger %B
 
@@ -143,21 +145,23 @@ dcHi = ta.highest(high, chanLen)[1]
 dcLo = ta.lowest(low, chanLen)[1]
 v20 = dcHi > dcLo ? f_clip(((close - dcLo) / (dcHi - dcLo) - 0.5) * 2) : 0.0   // Donchian breakout
 
-// ───────────────────────────── Volume ─────────────────────────────
-obv = ta.obv
-v21 = hasVol ? f_clip(f_z(obv - ta.ema(obv, chanLen), chanLen)) : 0.0          // OBV vs its EMA
+// ----------------------------- Volume -----------------------------
+obvVal  = ta.obv
+obvEma  = ta.ema(obvVal, chanLen)
+obvZ    = f_z(obvVal - obvEma, chanLen)
+mfiVal  = ta.mfi(hlc3, rsiLen)
+mfm     = high > low ? ((close - low) - (high - close)) / (high - low) : 0.0
+mfVol   = math.sum(mfm * nz(volume), chanLen)
+volSum  = math.sum(nz(volume), chanLen)
+cmf     = volSum > 0 ? mfVol / volSum : 0.0
+vwapVal = ta.vwap(hlc3)
 
-v22 = hasVol ? f_clip((ta.mfi(hlc3, rsiLen) - 50) / 20) : 0.0                  // Money Flow Index
+v21 = hasVol ? f_clip(obvZ) : 0.0                                    // OBV vs its EMA
+v22 = hasVol ? f_clip((mfiVal - 50) / 20) : 0.0                      // Money Flow Index
+v23 = hasVol ? f_clip(cmf * 4) : 0.0                                 // Chaikin Money Flow
+v24 = hasVol ? f_clip((close - vwapVal) / atrSafe) : 0.0             // VWAP
 
-mfm = high > low ? ((close - low) - (high - close)) / (high - low) : 0.0
-cmfDen = math.sum(nz(volume), chanLen)
-cmf = cmfDen > 0 ? math.sum(mfm * nz(volume), chanLen) / cmfDen : 0.0
-v23 = hasVol ? f_clip(cmf * 4) : 0.0                                           // Chaikin Money Flow
-
-vwap = ta.vwap(hlc3)
-v24 = hasVol ? f_clip((close - vwap) / atrSafe) : 0.0                          // VWAP
-
-// ───────────────────────────── Edges (one per indicator) ─────────────────────────────
+// ----------------------------- Edges (one per indicator) -----------------------------
 e01 = f_edge(v01)
 e02 = f_edge(v02)
 e03 = f_edge(v03)
@@ -183,9 +187,9 @@ e22 = f_edge(v22)
 e23 = f_edge(v23)
 e24 = f_edge(v24)
 
-// ───────────────────────────── Combine ─────────────────────────────
-var names = array.from("EMA cross", "Price vs SMA", "MACD", "DMI/ADX", "Supertrend", "Parabolic SAR", "Ichimoku", "Hull MA", "Aroon", "RSI", "Stochastic", "Stoch RSI", "CCI", "Williams %R", "ROC", "Awesome Osc", "TSI", "Bollinger %B", "Keltner", "Donchian", "OBV", "MFI", "CMF", "VWAP")
-var cats  = array.from(0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3)
+// ----------------------------- Combine -----------------------------
+var array<string> names = array.from("EMA cross", "Price vs SMA", "MACD", "DMI/ADX", "Supertrend", "Parabolic SAR", "Ichimoku", "Hull MA", "Aroon", "RSI", "Stochastic", "Stoch RSI", "CCI", "Williams %R", "ROC", "Awesome Osc", "TSI", "Bollinger %B", "Keltner", "Donchian", "OBV", "MFI", "CMF", "VWAP")
+var array<int> cats = array.from(0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3)
 
 votes = array.from(v01, v02, v03, v04, v05, v06, v07, v08, v09, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24)
 edges = array.from(e01, e02, e03, e04, e05, e06, e07, e08, e09, e10, e11, e12, e13, e14, e15, e16, e17, e18, e19, e20, e21, e22, e23, e24)
@@ -227,7 +231,7 @@ for i = 0 to 23
     if array.get(weights, i) != 0
         active += 1
 
-// ───────────────────────────── Self-check: how often was the score right? ─────────────────────────────
+// ----------------------------- Self-check: how often was the score right? -----------------------------
 var float hitRate = 0.5
 var int   graded  = 0
 pastScore = score[horizon]
@@ -236,18 +240,20 @@ if not na(pastScore) and math.abs(pastScore) >= 10 and close != close[horizon]
     graded += 1
     hitRate += (hit - hitRate) * (2.0 / (math.min(graded, skillLen) + 1))
 
-// ───────────────────────────── Higher-timeframe filter ─────────────────────────────
-htfDir = request.security(syminfo.tickerid, htf, (ta.ema(close, 50) > ta.ema(close, 200) ? 1 : -1)[1], lookahead = barmerge.lookahead_on)
+// ----------------------------- Higher-timeframe filter -----------------------------
+f_trendDir() => ta.ema(close, 50) > ta.ema(close, 200) ? 1 : -1
+htfDir = request.security(syminfo.tickerid, htf, f_trendDir()[1], lookahead = barmerge.lookahead_on)
 okLong  = not useHTF or htfDir > 0
 okShort = not useHTF or htfDir < 0
 
-// ───────────────────────────── Signals ─────────────────────────────
+// ----------------------------- Signals -----------------------------
 crossUp = ta.crossover(score, thrLong)
 crossDn = ta.crossunder(score, thrShort)
+zeroCross = ta.cross(score, 0)
 longSig  = crossUp and okLong
 shortSig = crossDn and okShort
 
-// ───────────────────────────── Plots ─────────────────────────────
+// ----------------------------- Plots -----------------------------
 scoreCol = color.from_gradient(score, -100, 100, color.new(color.red, 0), color.new(color.green, 0))
 hline(0, "Zero", color = color.gray, linestyle = hline.style_dotted)
 hline(thrLong, "Long level", color = color.new(color.green, 50), linestyle = hline.style_dashed)
@@ -258,7 +264,7 @@ plot(rawScore, "Raw score", color = color.new(color.gray, 40), linewidth = 1)
 plotshape(showSignals and longSig, "Buy", shape.triangleup, location.belowbar, color.green, size = size.small, text = "BUY", textcolor = color.green, force_overlay = true)
 plotshape(showSignals and shortSig, "Sell", shape.triangledown, location.abovebar, color.red, size = size.small, text = "SELL", textcolor = color.red, force_overlay = true)
 
-// Projected move: score × ATR × √horizon, drawn from the last bar
+// Projected move: score x ATR x sqrt horizon, drawn from the last bar
 var line  projLine  = na
 var label projLabel = na
 if showProj and barstate.islast
@@ -267,9 +273,9 @@ if showProj and barstate.islast
     target = close + score / 100 * atrSafe * math.sqrt(horizon)
     pc = score >= 0 ? color.green : color.red
     projLine := line.new(bar_index, close, bar_index + horizon, target, color = pc, style = line.style_dashed, width = 2, force_overlay = true)
-    projLabel := label.new(bar_index + horizon, target, str.format("{0} in {1} bars\nscore {2}, hit rate {3}%", str.tostring(target, format.mintick), horizon, str.tostring(score, "#"), str.tostring(hitRate * 100, "#")), color = color.new(pc, 80), textcolor = pc, style = score >= 0 ? label.style_label_lower_left : label.style_label_upper_left, size = size.small, force_overlay = true)
+    projLabel := label.new(bar_index + horizon, target, str.tostring(target, format.mintick) + " in " + str.tostring(horizon) + " bars\nscore " + str.tostring(score, "#") + ", hit rate " + str.tostring(hitRate * 100, "#") + "%", color = color.new(pc, 80), textcolor = pc, style = score >= 0 ? label.style_label_lower_left : label.style_label_upper_left, size = size.small, force_overlay = true)
 
-// ───────────────────────────── Table ─────────────────────────────
+// ----------------------------- Table -----------------------------
 var table tbl = table.new(position.top_right, 4, 29, bgcolor = color.new(color.black, 20), border_width = 1, border_color = color.new(color.gray, 70))
 var bool merged = false
 f_voteCol(float v) => v > 0.2 ? color.green : v < -0.2 ? color.red : color.gray
@@ -309,7 +315,7 @@ if showTable and barstate.islast
         table.merge_cells(tbl, 1, 28, 3, 28)
         merged := true
 
-// ───────────────────────────── Alerts ─────────────────────────────
+// ----------------------------- Alerts -----------------------------
 alertcondition(longSig, "Ensemble BUY", "Ensemble Predictor: score crossed above the long level on {{ticker}} ({{interval}})")
 alertcondition(shortSig, "Ensemble SELL", "Ensemble Predictor: score crossed below the short level on {{ticker}} ({{interval}})")
-alertcondition(ta.cross(score, 0), "Ensemble direction change", "Ensemble Predictor: score crossed zero on {{ticker}} ({{interval}})")
+alertcondition(zeroCross, "Ensemble direction change", "Ensemble Predictor: score crossed zero on {{ticker}} ({{interval}})")
