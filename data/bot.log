@@ -4946,3 +4946,7 @@ alpaca.common.exceptions.APIError: {"code":40310000,"existing_order_id":"efec45e
 2026-12-10 16:02:15,633 INFO QQQ      p_up 0.560 held  29 bars  HOLD (in position)
 2026-12-10 16:02:15,635 INFO SPY      p_up 0.584 held  13 bars  HOLD (in position)
 2026-12-10 16:02:15,636 INFO TSLA     p_up 0.477 held  21 bars  HOLD (in position)
+2026-12-10 16:02:49,788 INFO Bot started: universe=crypto symbols=['BTC/USD', 'ETH/USD', 'SOL/USD', 'LTC/USD', 'LINK/USD', 'AVAX/USD', 'DOGE/USD', 'BCH/USD', 'UNI/USD', 'AAVE/USD', 'DOT/USD'] dry_run=False model trained until 2026-12-09 16:00:00+00:00, buy above 0.466, sell below 0.413, max 3 positions
+2026-12-10 16:02:49,789 INFO Bar 2026-12-10 15:00:00+00:00 already handled, nothing to do.
+2026-12-10 16:02:50,826 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-12-09 16:00:00+00:00, buy above 0.400, sell below 0.330, max 3 positions
+2026-12-10 16:02:50,827 INFO Bar 2026-12-10 15:00:00+00:00 already handled, nothing to do.
