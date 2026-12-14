@@ -6932,3 +6932,29 @@ requests.exceptions.ConnectTimeout: HTTPSConnectionPool(host='paper-api.alpaca.m
 2026-12-14 15:02:44,003 INFO Bar 2026-12-14 14:00:00+00:00 already handled, nothing to do.
 2026-12-14 15:02:44,979 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-12-11 20:00:00+00:00, buy above 0.400, sell below 0.330, max 3 positions
 2026-12-14 15:02:44,980 INFO Bar 2026-12-14 14:00:00+00:00 already handled, nothing to do.
+2026-12-14 16:02:01,592 INFO Bot started: universe=crypto symbols=['BTC/USD', 'ETH/USD', 'SOL/USD', 'LTC/USD', 'LINK/USD', 'AVAX/USD', 'DOGE/USD', 'BCH/USD', 'UNI/USD', 'AAVE/USD', 'DOT/USD'] dry_run=False model trained until 2026-12-13 17:00:00+00:00, buy above 0.470, sell below 0.433, max 3 positions
+2026-12-14 16:02:05,760 INFO Live scorecard: 3182 graded, IC +0.074 (t +0.5), buy hit rate 27% -> position size x0.62
+2026-12-14 16:02:05,762 INFO BTC/USD  p_up 0.444 held  29 bars  HOLD (in position)
+2026-12-14 16:02:05,765 INFO LINK/USD p_up 0.439 held  22 bars  HOLD (in position)
+2026-12-14 16:02:05,766 INFO BCH/USD  p_up 0.487              HOLD (market downtrend)
+2026-12-14 16:02:05,768 INFO AAVE/USD p_up 0.478              HOLD (market downtrend)
+2026-12-14 16:02:05,769 INFO DOGE/USD p_up 0.475              HOLD (market downtrend)
+2026-12-14 16:02:05,770 INFO AVAX/USD p_up 0.466              HOLD (no signal)
+2026-12-14 16:02:05,772 INFO UNI/USD  p_up 0.460              HOLD (no signal)
+2026-12-14 16:02:05,773 INFO SOL/USD  p_up 0.447              HOLD (no signal)
+2026-12-14 16:02:05,774 INFO DOT/USD  p_up 0.442              HOLD (no signal)
+2026-12-14 16:02:05,775 INFO ETH/USD  p_up 0.440              HOLD (no signal)
+2026-12-14 16:02:05,776 INFO LTC/USD  p_up 0.431              HOLD (no signal)
+2026-12-14 16:02:06,752 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-12-11 20:00:00+00:00, buy above 0.400, sell below 0.330, max 3 positions
+2026-12-14 16:02:10,575 INFO Live scorecard: 451 graded, IC +0.086 (t +0.4), buy hit rate 36% -> position size x0.60
+2026-12-14 16:02:10,577 INFO AAPL     p_up 0.599 held  27 bars  HOLD (in position)
+2026-12-14 16:02:10,578 INFO AMZN     p_up 0.530 held  43 bars  HOLD (in position)
+2026-12-14 16:02:10,580 INFO DIA      p_up 0.575 held  27 bars  HOLD (in position)
+2026-12-14 16:02:10,581 INFO GOOGL    p_up 0.557 held  11 bars  HOLD (in position)
+2026-12-14 16:02:10,582 INFO IWM      p_up 0.564 held   7 bars  HOLD (in position)
+2026-12-14 16:02:10,584 INFO META     p_up 0.477 held  43 bars  HOLD (in position)
+2026-12-14 16:02:10,585 INFO MSFT     p_up 0.632 held  11 bars  HOLD (in position)
+2026-12-14 16:02:10,586 INFO NVDA     p_up 0.636 held  36 bars  HOLD (in position)
+2026-12-14 16:02:10,587 INFO QQQ      p_up 0.531 held  43 bars  HOLD (in position)
+2026-12-14 16:02:10,589 INFO SPY      p_up 0.576 held  27 bars  HOLD (in position)
+2026-12-14 16:02:10,590 INFO TSLA     p_up 0.550 held  10 bars  HOLD (in position)
