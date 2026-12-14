@@ -6886,3 +6886,19 @@ requests.exceptions.ConnectTimeout: HTTPSConnectionPool(host='paper-api.alpaca.m
 2026-12-14 13:02:04,388 INFO LTC/USD  p_up 0.405              HOLD (no signal)
 2026-12-14 13:02:05,674 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-12-11 20:00:00+00:00, buy above 0.400, sell below 0.330, max 3 positions
 2026-12-14 13:02:05,750 INFO Market closed, skipping.
+2026-12-14 14:02:01,775 INFO Bot started: universe=crypto symbols=['BTC/USD', 'ETH/USD', 'SOL/USD', 'LTC/USD', 'LINK/USD', 'AVAX/USD', 'DOGE/USD', 'BCH/USD', 'UNI/USD', 'AAVE/USD', 'DOT/USD'] dry_run=False model trained until 2026-12-13 17:00:00+00:00, buy above 0.470, sell below 0.433, max 3 positions
+2026-12-14 14:02:05,255 INFO Live scorecard: 3171 graded, IC +0.075 (t +0.5), buy hit rate 27% -> position size x0.62
+2026-12-14 14:02:05,257 INFO BTC/USD  p_up 0.450 held  27 bars  HOLD (in position)
+2026-12-14 14:02:05,379 INFO ETH/USD  p_up 0.426 held  27 bars  SELL (model turned negative)
+2026-12-14 14:02:05,381 INFO LINK/USD p_up 0.411 held  20 bars  HOLD (in position)
+2026-12-14 14:02:05,383 INFO BCH/USD  p_up 0.490              HOLD (market downtrend)
+2026-12-14 14:02:05,384 INFO DOGE/USD p_up 0.468              HOLD (no signal)
+2026-12-14 14:02:05,385 INFO AAVE/USD p_up 0.466              HOLD (no signal)
+2026-12-14 14:02:05,386 INFO UNI/USD  p_up 0.454              HOLD (no signal)
+2026-12-14 14:02:05,387 INFO AVAX/USD p_up 0.444              HOLD (no signal)
+2026-12-14 14:02:05,388 INFO SOL/USD  p_up 0.438              HOLD (no signal)
+2026-12-14 14:02:05,389 INFO ETH/USD  p_up 0.426              HOLD (no signal)
+2026-12-14 14:02:05,390 INFO DOT/USD  p_up 0.422              HOLD (no signal)
+2026-12-14 14:02:05,391 INFO LTC/USD  p_up 0.409              HOLD (no signal)
+2026-12-14 14:02:06,676 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-12-11 20:00:00+00:00, buy above 0.400, sell below 0.330, max 3 positions
+2026-12-14 14:02:06,769 INFO Market closed, skipping.
