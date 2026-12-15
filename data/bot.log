@@ -7384,3 +7384,60 @@ alpaca.common.exceptions.APIError: {"code":40310000,"existing_order_id":"6580a63
 2026-12-15 14:02:05,731 INFO LINK/USD p_up 0.423              HOLD (no signal)
 2026-12-15 14:02:06,516 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-12-14 18:00:00+00:00, buy above 0.400, sell below 0.330, max 3 positions
 2026-12-15 14:02:06,600 INFO Market closed, skipping.
+2026-12-15 15:02:01,181 INFO Bot started: universe=crypto symbols=['BTC/USD', 'ETH/USD', 'SOL/USD', 'LTC/USD', 'LINK/USD', 'AVAX/USD', 'DOGE/USD', 'BCH/USD', 'UNI/USD', 'AAVE/USD', 'DOT/USD'] dry_run=False model trained until 2026-12-14 18:00:00+00:00, buy above 0.466, sell below 0.433, max 3 positions
+2026-12-15 15:02:08,406 INFO Live scorecard: 3215 graded, IC +0.067 (t +0.4), buy hit rate 19% -> position size x0.61
+2026-12-15 15:02:08,408 INFO BTC/USD  p_up 0.478 held  52 bars  HOLD (in position)
+2026-12-15 15:02:08,409 INFO BCH/USD  p_up 0.525              HOLD (market downtrend)
+2026-12-15 15:02:08,409 INFO DOGE/USD p_up 0.509              HOLD (market downtrend)
+2026-12-15 15:02:08,410 INFO AVAX/USD p_up 0.505              HOLD (market downtrend)
+2026-12-15 15:02:08,411 INFO UNI/USD  p_up 0.501              HOLD (market downtrend)
+2026-12-15 15:02:08,412 INFO LTC/USD  p_up 0.489              HOLD (market downtrend)
+2026-12-15 15:02:08,413 INFO AAVE/USD p_up 0.482              HOLD (market downtrend)
+2026-12-15 15:02:08,413 INFO ETH/USD  p_up 0.469              HOLD (market downtrend)
+2026-12-15 15:02:08,414 INFO SOL/USD  p_up 0.457              HOLD (no signal)
+2026-12-15 15:02:08,415 INFO DOT/USD  p_up 0.448              HOLD (no signal)
+2026-12-15 15:02:08,416 INFO LINK/USD p_up 0.429              HOLD (no signal)
+2026-12-15 15:02:09,211 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-12-14 18:00:00+00:00, buy above 0.400, sell below 0.330, max 3 positions
+2026-12-15 15:02:13,522 INFO Live scorecard: 506 graded, IC +0.023 (t +0.1), buy hit rate 36% -> position size x0.52
+2026-12-15 15:02:13,524 INFO AAPL     p_up 0.643 held   4 bars  HOLD (in position)
+2026-12-15 15:02:13,640 INFO AMZN     p_up 0.544 held  49 bars  SELL (max hold time)
+2026-12-15 15:02:13,641 INFO DIA      p_up 0.628 held  33 bars  HOLD (in position)
+2026-12-15 15:02:13,642 INFO GOOGL    p_up 0.596 held  17 bars  HOLD (in position)
+2026-12-15 15:02:13,644 INFO IWM      p_up 0.618 held  13 bars  HOLD (in position)
+2026-12-15 15:02:13,708 INFO META     p_up 0.531 held  49 bars  SELL (max hold time)
+2026-12-15 15:02:13,709 INFO MSFT     p_up 0.650 held  17 bars  HOLD (in position)
+2026-12-15 15:02:13,748 INFO NVDA     p_up 0.690 held  42 bars  SELL (stop loss)
+2026-12-15 15:02:13,782 INFO QQQ      p_up 0.594 held  49 bars  SELL (max hold time)
+2026-12-15 15:02:13,783 INFO SPY      p_up 0.621 held  33 bars  HOLD (in position)
+2026-12-15 15:02:13,784 INFO TSLA     p_up 0.546 held  16 bars  HOLD (in position)
+2026-12-15 15:02:13,840 ERROR Cycle failed (1 in a row)
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/alpaca/common/rest.py", line 201, in _one_request
+    response.raise_for_status()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/requests/models.py", line 1167, in raise_for_status
+    raise HTTPError(http_error_msg, response=self)
+requests.exceptions.HTTPError: 403 Client Error: Forbidden for url: https://paper-api.alpaca.markets/v2/orders
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/runner/work/Trader-bot/Trader-bot/trader/bot.py", line 224, in main
+    run_cycle(u, model, scaler, broker, journal, risk, params, limits,
+  File "/home/runner/work/Trader-bot/Trader-bot/trader/bot.py", line 144, in run_cycle
+    order_id = broker.buy(symbol, dollars,
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Trader-bot/Trader-bot/trader/broker.py", line 81, in buy
+    return str(self.client.submit_order(request).id)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/alpaca/trading/client.py", line 100, in submit_order
+    response = self.post("/orders", data)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/alpaca/common/rest.py", line 243, in post
+    return self._request("POST", path, data)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/alpaca/common/rest.py", line 131, in _request
+    return self._one_request(method, url, opts, retry)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/alpaca/common/rest.py", line 210, in _one_request
+    raise APIError(error, http_error)
+alpaca.common.exceptions.APIError: {"code":40310000,"existing_order_id":"44e3063c-e94c-4e8a-afd9-0525e27c6dcd","message":"potential wash trade detected. use complex orders","reject_reason":"opposite side market/stop order exists"}
