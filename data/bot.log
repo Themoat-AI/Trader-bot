@@ -8084,3 +8084,18 @@ alpaca.common.exceptions.APIError: {"code":40310000,"existing_order_id":"b70cf4e
 2026-12-16 20:02:12,559 INFO QQQ      p_up 0.478 held  11 bars  HOLD (in position)
 2026-12-16 20:02:12,561 INFO SPY      p_up 0.514 held  45 bars  HOLD (in position)
 2026-12-16 20:02:12,563 INFO TSLA     p_up 0.501 held  28 bars  HOLD (in position)
+2026-12-16 21:02:01,790 INFO Bot started: universe=crypto symbols=['BTC/USD', 'ETH/USD', 'SOL/USD', 'LTC/USD', 'LINK/USD', 'AVAX/USD', 'DOGE/USD', 'BCH/USD', 'UNI/USD', 'AAVE/USD', 'DOT/USD'] dry_run=False model trained until 2026-12-16 13:00:00+00:00, buy above 0.466, sell below 0.434, max 3 positions
+2026-12-16 21:02:06,589 INFO Live scorecard: 3237 graded, IC +0.012 (t +0.1), buy hit rate 15% -> position size x0.52
+2026-12-16 21:02:06,592 INFO BCH/USD  p_up 0.499              HOLD (market downtrend)
+2026-12-16 21:02:06,594 INFO AAVE/USD p_up 0.494              HOLD (market downtrend)
+2026-12-16 21:02:06,596 INFO UNI/USD  p_up 0.490              HOLD (market downtrend)
+2026-12-16 21:02:06,598 INFO DOGE/USD p_up 0.489              HOLD (market downtrend)
+2026-12-16 21:02:06,600 INFO DOT/USD  p_up 0.448              HOLD (no signal)
+2026-12-16 21:02:06,602 INFO LTC/USD  p_up 0.440              HOLD (no signal)
+2026-12-16 21:02:06,604 INFO AVAX/USD p_up 0.439              HOLD (no signal)
+2026-12-16 21:02:06,606 INFO LINK/USD p_up 0.439              HOLD (no signal)
+2026-12-16 21:02:06,608 INFO SOL/USD  p_up 0.432              HOLD (no signal)
+2026-12-16 21:02:06,610 INFO BTC/USD  p_up 0.409              HOLD (no signal)
+2026-12-16 21:02:06,612 INFO ETH/USD  p_up 0.397              HOLD (no signal)
+2026-12-16 21:02:07,835 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-12-15 20:00:00+00:00, buy above 0.400, sell below 0.330, max 3 positions
+2026-12-16 21:02:07,876 INFO Market closed, skipping.
