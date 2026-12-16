@@ -8114,3 +8114,7 @@ alpaca.common.exceptions.APIError: {"code":40310000,"existing_order_id":"b70cf4e
 2026-12-16 22:02:09,822 INFO BTC/USD  p_up 0.402              HOLD (no signal)
 2026-12-16 22:02:11,002 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-12-15 20:00:00+00:00, buy above 0.400, sell below 0.330, max 3 positions
 2026-12-16 22:02:11,041 INFO Market closed, skipping.
+2026-12-16 22:02:52,570 INFO Bot started: universe=crypto symbols=['BTC/USD', 'ETH/USD', 'SOL/USD', 'LTC/USD', 'LINK/USD', 'AVAX/USD', 'DOGE/USD', 'BCH/USD', 'UNI/USD', 'AAVE/USD', 'DOT/USD'] dry_run=False model trained until 2026-12-16 13:00:00+00:00, buy above 0.466, sell below 0.434, max 3 positions
+2026-12-16 22:02:52,571 INFO Bar 2026-12-16 21:00:00+00:00 already handled, nothing to do.
+2026-12-16 22:02:53,485 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-12-15 20:00:00+00:00, buy above 0.400, sell below 0.330, max 3 positions
+2026-12-16 22:02:53,692 INFO Market closed, skipping.
