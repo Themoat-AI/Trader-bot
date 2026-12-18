@@ -1,17 +1,17 @@
-Backtest stocks / ensemble  2025-10-28 to 2026-12-16  (enter > 0.4, exit < 0.33, market orders, round trip 0.10%)
+Backtest stocks / ensemble  2025-10-29 to 2026-12-17  (enter > 0.4, exit < 0.33, market orders, round trip 0.10%)
                     Strategy  Buy & hold
-  total_return         1.71%      -5.25%
-  cagr                 1.51%      -4.67%
-  sharpe                0.24       -0.14
-  max_drawdown        -6.52%     -15.61%
-  trades                 135
+  total_return        -3.72%      -1.63%
+  cagr                -3.30%      -1.45%
+  sharpe               -0.42        0.03
+  max_drawdown        -9.18%     -15.48%
+  trades                 140
   unfilled_orders          0
-  win_rate            48.15%
-  avg_trade_return     0.23%
-  avg_bars_held         43.8
+  win_rate            44.29%
+  avg_trade_return    -0.39%
+  avg_bars_held         42.2
   time_in_market     100.00%
-  avg_exposure        29.92%
-  fees_paid           $1,381
-  random picks    median -1.79%  (range -7.46% to +0.86%)
-  AI vs random    beats 5 of 5 random runs
+  avg_exposure        29.27%
+  fees_paid           $1,359
+  random picks    median -2.99%  (range -7.56% to +3.41%)
+  AI vs random    beats 2 of 5 random runs
 Chart: /home/runner/work/Trader-bot/Trader-bot/state/reports/stocks_equity_ensemble.png
