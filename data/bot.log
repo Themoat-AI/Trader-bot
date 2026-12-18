@@ -8685,3 +8685,7 @@ alpaca.common.exceptions.APIError: {"code":40310000,"existing_order_id":"aa4a48b
 2026-12-18 04:02:06,456 INFO AVAX/USD p_up 0.407              HOLD (no signal)
 2026-12-18 04:02:07,340 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-12-16 20:00:00+00:00, buy above 0.400, sell below 0.330, max 3 positions
 2026-12-18 04:02:07,539 INFO Market closed, skipping.
+2026-12-18 04:02:41,461 INFO Bot started: universe=crypto symbols=['BTC/USD', 'ETH/USD', 'SOL/USD', 'LTC/USD', 'LINK/USD', 'AVAX/USD', 'DOGE/USD', 'BCH/USD', 'UNI/USD', 'AAVE/USD', 'DOT/USD'] dry_run=False model trained until 2026-12-17 09:00:00+00:00, buy above 0.461, sell below 0.438, max 3 positions
+2026-12-18 04:02:41,462 INFO Bar 2026-12-18 03:00:00+00:00 already handled, nothing to do.
+2026-12-18 04:02:42,449 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-12-16 20:00:00+00:00, buy above 0.400, sell below 0.330, max 3 positions
+2026-12-18 04:02:42,495 INFO Market closed, skipping.
