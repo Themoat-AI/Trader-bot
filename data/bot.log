@@ -9541,3 +9541,7 @@ alpaca.common.exceptions.APIError: {"code":40310000,"existing_order_id":"aa4a48b
 2026-12-20 06:02:05,148 INFO DOGE/USD p_up 0.378              HOLD (no signal)
 2026-12-20 06:02:05,914 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-12-18 20:00:00+00:00, buy above 0.400, sell below 0.330, max 3 positions
 2026-12-20 06:02:06,014 INFO Market closed, skipping.
+2026-12-20 06:02:44,296 INFO Bot started: universe=crypto symbols=['BTC/USD', 'ETH/USD', 'SOL/USD', 'LTC/USD', 'LINK/USD', 'AVAX/USD', 'DOGE/USD', 'BCH/USD', 'UNI/USD', 'AAVE/USD', 'DOT/USD'] dry_run=False model trained until 2026-12-19 08:00:00+00:00, buy above 0.465, sell below 0.436, max 3 positions
+2026-12-20 06:02:44,297 INFO Bar 2026-12-20 05:00:00+00:00 already handled, nothing to do.
+2026-12-20 06:02:45,529 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-12-18 20:00:00+00:00, buy above 0.400, sell below 0.330, max 3 positions
+2026-12-20 06:02:46,313 INFO Market closed, skipping.
