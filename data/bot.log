@@ -11567,3 +11567,7 @@ Traceback (most recent call last):
   File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/alpaca/common/rest.py", line 210, in _one_request
     raise APIError(error, http_error)
 alpaca.common.exceptions.APIError: {"code":40310000,"existing_order_id":"340ca0b0-fd3f-4c92-b01e-11a41b5ae729","message":"potential wash trade detected. use complex orders","reject_reason":"opposite side market/stop order exists"}
+2026-12-24 15:02:44,636 INFO Bot started: universe=crypto symbols=['BTC/USD', 'ETH/USD', 'SOL/USD', 'LTC/USD', 'LINK/USD', 'AVAX/USD', 'DOGE/USD', 'BCH/USD', 'UNI/USD', 'AAVE/USD', 'DOT/USD'] dry_run=False model trained until 2026-12-24 09:00:00+00:00, buy above 0.468, sell below 0.441, max 3 positions
+2026-12-24 15:02:44,637 INFO Bar 2026-12-24 14:00:00+00:00 already handled, nothing to do.
+2026-12-24 15:02:45,373 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-12-23 20:00:00+00:00, buy above 0.400, sell below 0.330, max 3 positions
+2026-12-24 15:02:45,374 INFO Bar 2026-12-24 14:00:00+00:00 already handled, nothing to do.
