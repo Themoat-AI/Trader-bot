@@ -11654,3 +11654,18 @@ Traceback (most recent call last):
   File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/alpaca/common/rest.py", line 210, in _one_request
     raise APIError(error, http_error)
 alpaca.common.exceptions.APIError: {"code":40310000,"existing_order_id":"7df05f1a-821f-49e6-a43f-0d306c538998","message":"potential wash trade detected. use complex orders","reject_reason":"opposite side market/stop order exists"}
+2026-12-24 18:02:01,748 INFO Bot started: universe=crypto symbols=['BTC/USD', 'ETH/USD', 'SOL/USD', 'LTC/USD', 'LINK/USD', 'AVAX/USD', 'DOGE/USD', 'BCH/USD', 'UNI/USD', 'AAVE/USD', 'DOT/USD'] dry_run=False model trained until 2026-12-24 09:00:00+00:00, buy above 0.468, sell below 0.441, max 3 positions
+2026-12-24 18:02:08,417 INFO Live scorecard: 3575 graded, IC -0.120 (t -0.8), buy hit rate 31% -> position size x0.30
+2026-12-24 18:02:08,418 INFO LTC/USD  p_up 0.429              HOLD (no signal)
+2026-12-24 18:02:08,419 INFO UNI/USD  p_up 0.427              HOLD (no signal)
+2026-12-24 18:02:08,420 INFO ETH/USD  p_up 0.425              HOLD (no signal)
+2026-12-24 18:02:08,421 INFO BTC/USD  p_up 0.425              HOLD (no signal)
+2026-12-24 18:02:08,422 INFO LINK/USD p_up 0.423              HOLD (no signal)
+2026-12-24 18:02:08,422 INFO DOT/USD  p_up 0.422              HOLD (no signal)
+2026-12-24 18:02:08,423 INFO SOL/USD  p_up 0.418              HOLD (no signal)
+2026-12-24 18:02:08,424 INFO AVAX/USD p_up 0.418              HOLD (no signal)
+2026-12-24 18:02:08,425 INFO DOGE/USD p_up 0.417              HOLD (no signal)
+2026-12-24 18:02:08,425 INFO AAVE/USD p_up 0.416              HOLD (no signal)
+2026-12-24 18:02:08,426 INFO BCH/USD  p_up 0.403              HOLD (no signal)
+2026-12-24 18:02:09,167 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-12-23 20:00:00+00:00, buy above 0.400, sell below 0.330, max 3 positions
+2026-12-24 18:02:09,300 INFO Market closed, skipping.
