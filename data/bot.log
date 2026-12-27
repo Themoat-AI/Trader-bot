@@ -12594,3 +12594,18 @@ alpaca.common.exceptions.APIError: {"code":40310000,"existing_order_id":"7df05f1
 2026-12-27 04:02:05,269 INFO BTC/USD  p_up 0.439              HOLD (no signal)
 2026-12-27 04:02:06,053 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-12-24 17:00:00+00:00, buy above 0.400, sell below 0.330, max 3 positions
 2026-12-27 04:02:06,127 INFO Market closed, skipping.
+2026-12-27 05:02:01,646 INFO Bot started: universe=crypto symbols=['BTC/USD', 'ETH/USD', 'SOL/USD', 'LTC/USD', 'LINK/USD', 'AVAX/USD', 'DOGE/USD', 'BCH/USD', 'UNI/USD', 'AAVE/USD', 'DOT/USD'] dry_run=False model trained until 2026-12-26 09:00:00+00:00, buy above 0.471, sell below 0.438, max 3 positions
+2026-12-27 05:02:05,030 INFO Live scorecard: 3575 graded, IC -0.119 (t -0.8), buy hit rate 29% -> position size x0.30
+2026-12-27 05:02:05,032 INFO AAVE/USD p_up 0.460 held  11 bars  HOLD (in position)
+2026-12-27 05:02:05,034 INFO AVAX/USD p_up 0.464 held  17 bars  HOLD (in position)
+2026-12-27 05:02:05,036 INFO BCH/USD  p_up 0.457 held  13 bars  HOLD (in position)
+2026-12-27 05:02:05,058 INFO DOGE/USD p_up 0.455 held  22 bars  HOLD (in position)
+2026-12-27 05:02:05,059 INFO DOT/USD  p_up 0.469 held  18 bars  HOLD (in position)
+2026-12-27 05:02:05,060 INFO LINK/USD p_up 0.459 held  19 bars  HOLD (in position)
+2026-12-27 05:02:05,062 INFO LTC/USD  p_up 0.488 held  38 bars  HOLD (in position)
+2026-12-27 05:02:05,063 INFO SOL/USD  p_up 0.470 held  16 bars  HOLD (in position)
+2026-12-27 05:02:05,064 INFO UNI/USD  p_up 0.436 held  17 bars  HOLD (in position)
+2026-12-27 05:02:05,065 INFO ETH/USD  p_up 0.454              HOLD (no signal)
+2026-12-27 05:02:05,066 INFO BTC/USD  p_up 0.452              HOLD (no signal)
+2026-12-27 05:02:05,899 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-12-24 17:00:00+00:00, buy above 0.400, sell below 0.330, max 3 positions
+2026-12-27 05:02:05,970 INFO Market closed, skipping.
