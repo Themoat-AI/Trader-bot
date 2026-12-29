@@ -1,17 +1,17 @@
-Backtest crypto / outlook  2025-10-20 to 2026-12-28  (calibrated: top 10% to buy, limit orders, round trip 0.30%)
+Backtest crypto / outlook  2025-10-21 to 2026-12-29  (calibrated: top 10% to buy, limit orders, round trip 0.30%)
                     Strategy  Buy & hold
-  total_return       -13.45%     -62.61%
-  cagr               -11.44%     -56.29%
-  sharpe               -1.67       -1.01
-  max_drawdown       -14.65%     -70.12%
-  trades                 161
-  unfilled_orders         21
-  win_rate            47.20%
-  avg_trade_return    -0.82%
-  avg_bars_held         34.4
-  time_in_market      27.88%
-  avg_exposure         5.33%
-  fees_paid           $4,617
-  random picks    median -11.66%  (range -12.71% to -7.31%)
-  AI vs random    beats 0 of 5 random runs
+  total_return       -10.10%     -62.77%
+  cagr                -8.57%     -56.46%
+  sharpe               -1.21       -1.02
+  max_drawdown       -13.68%     -70.12%
+  trades                 172
+  unfilled_orders         16
+  win_rate            47.67%
+  avg_trade_return    -0.58%
+  avg_bars_held         34.5
+  time_in_market      30.04%
+  avg_exposure         5.75%
+  fees_paid           $5,072
+  random picks    median -12.79%  (range -13.02% to -10.15%)
+  AI vs random    beats 5 of 5 random runs
 Chart: /home/runner/work/Trader-bot/Trader-bot/state/reports/crypto_equity_outlook.png
