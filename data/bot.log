@@ -15551,3 +15551,18 @@ alpaca.common.exceptions.APIError: {"code":40310000,"existing_order_id":"9b4d8de
 2027-01-02 20:02:04,072 INFO LTC/USD  p_up 0.446              HOLD (no signal)
 2027-01-02 20:02:05,330 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-12-31 20:00:00+00:00, buy above 0.400, sell below 0.330, max 3 positions
 2027-01-02 20:02:05,359 INFO Market closed, skipping.
+2027-01-02 21:02:01,595 INFO Bot started: universe=crypto symbols=['BTC/USD', 'ETH/USD', 'SOL/USD', 'LTC/USD', 'LINK/USD', 'AVAX/USD', 'DOGE/USD', 'BCH/USD', 'UNI/USD', 'AAVE/USD', 'DOT/USD'] dry_run=False model trained until 2027-01-02 09:00:00+00:00, buy above 0.467, sell below 0.443, max 3 positions
+2027-01-02 21:02:04,371 INFO Live scorecard: 3597 graded, IC -0.114 (t -0.6), buy hit rate 54% -> position size x0.34
+2027-01-02 21:02:04,372 INFO UNI/USD  p_up 0.464              HOLD (no signal)
+2027-01-02 21:02:04,373 INFO ETH/USD  p_up 0.463              HOLD (no signal)
+2027-01-02 21:02:04,374 INFO LINK/USD p_up 0.462              HOLD (no signal)
+2027-01-02 21:02:04,375 INFO SOL/USD  p_up 0.459              HOLD (no signal)
+2027-01-02 21:02:04,376 INFO AAVE/USD p_up 0.458              HOLD (no signal)
+2027-01-02 21:02:04,377 INFO BCH/USD  p_up 0.458              HOLD (no signal)
+2027-01-02 21:02:04,378 INFO BTC/USD  p_up 0.457              HOLD (no signal)
+2027-01-02 21:02:04,379 INFO DOGE/USD p_up 0.457              HOLD (no signal)
+2027-01-02 21:02:04,380 INFO DOT/USD  p_up 0.454              HOLD (no signal)
+2027-01-02 21:02:04,381 INFO AVAX/USD p_up 0.449              HOLD (no signal)
+2027-01-02 21:02:04,382 INFO LTC/USD  p_up 0.443              HOLD (no signal)
+2027-01-02 21:02:05,644 INFO Bot started: universe=stocks symbols=['SPY', 'QQQ', 'IWM', 'DIA', 'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA'] dry_run=False model trained until 2026-12-31 20:00:00+00:00, buy above 0.400, sell below 0.330, max 3 positions
+2027-01-02 21:02:05,672 INFO Market closed, skipping.
